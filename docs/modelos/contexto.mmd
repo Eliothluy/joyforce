@@ -1,0 +1,25 @@
+%% JoyForce — Modelo de Contexto (ERS v1.0 §4.4; README fluxo único)
+%% Fronteira = SOFTWARE. O dispositivo é hardware externo ao software (mesmo dono, outro domínio físico).
+flowchart LR
+    FISIO["Fisioterapeuta<br/>(ator principal)"]
+    PAC["Paciente<br/>(ator direto)"]
+    HW["Dispositivo JoyForce<br/>(sistema vizinho: hardware externo ao software)"]
+
+    subgraph FRONTEIRA["DENTRO DA FRONTEIRA — Software JoyForce"]
+        SYS["Software JoyForce<br/>cadastra · conecta · calibra · mede · registra · compara"]
+    end
+
+    FISIO -->|"cadastrar/localizar paciente; pedir conexão, calibração, exercício, encerramento e comparação"| SYS
+    SYS -->|"confirmações, estado, contagem, avaliação, histórico e evolução"| FISIO
+
+    PAC -->|"dados cadastrais e consulta do próprio histórico"| SYS
+    SYS -->|"feedback visual imediato e evolução semanal"| PAC
+    PAC -->|"movimento físico deslizando o dispositivo sobre a mesa"| HW
+
+    HW -->|"identificação e amostras X/Y normalizadas a 50 Hz"| SYS
+    SYS -->|"solicitação de conexão e controle de captura"| HW
+
+    classDef exterior fill:#eef3f8,stroke:#2b5f8a,stroke-width:1px,color:#10263a
+    classDef sistema fill:#e6f4ea,stroke:#247247,stroke-width:2px,color:#10331d
+    class FISIO,PAC,HW exterior
+    class SYS sistema

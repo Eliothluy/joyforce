@@ -1,0 +1,37 @@
+%% JoyForce — Arquitetura de blocos (componentes por responsabilidade)
+%% Caixas = componentes; setas = quem fala com quem. Banco do próprio sistema fica DENTRO da fronteira.
+flowchart LR
+    FISIO["Fisioterapeuta<br/>(ator)"]
+    PAC["Paciente<br/>(ator)"]
+    HW["Dispositivo JoyForce<br/>(sistema vizinho — hardware externo)"]
+
+    subgraph FRONTEIRA["FRONTEIRA DO SOFTWARE JOYForce"]
+        AUTH["Autenticação<br/>RF-01 pré-condição"]
+        UI["Interface Web — apresentação<br/>UC-01 a UC-04"]
+        SRV["Serviço JoyForce — regras e orquestração<br/>RF-01 a RF-11"]
+        MOT["Motor de Movimento — tempo real<br/>T-01 · RNF-01 a RNF-04"]
+        REP["Repositório JoyForce — persistência<br/>RF-04, RF-08 a RF-11 · RNF-05"]
+        DB[("PostgreSQL<br/>banco do próprio sistema (dentro da fronteira)")]
+    end
+
+    FISIO -->|"comandos e dados cadastrais"| UI
+    UI -->|"estado, contagem, avaliação e evolução"| FISIO
+    PAC -->|"dados e consulta do histórico"| UI
+    UI -->|"feedback visual imediato"| PAC
+    UI -->|"credenciais"| AUTH
+    AUTH -->|"fisioterapeuta autenticado"| SRV
+    UI -->|"solicitações UC-01..UC-04"| SRV
+    SRV -->|"limiar, TMAX e pedido de captura"| MOT
+    MOT -->|"referência, contagem e descartes"| SRV
+    SRV -->|"comandos de gravação e consulta"| REP
+    REP -->|"SQL"| DB
+
+    HW -->|"amostras X/Y a 50 Hz (RNF-02, RNF-03)"| MOT
+    MOT -->|"solicitação de conexão"| HW
+
+    classDef externo fill:#eef3f8,stroke:#2b5f8a,stroke-width:1px,color:#10263a
+    classDef interno fill:#e6f4ea,stroke:#247247,stroke-width:1.5px,color:#10331d
+    classDef dado fill:#fff4e0,stroke:#9a6700,stroke-width:1.5px,color:#402d00
+    class FISIO,PAC,HW externo
+    class AUTH,UI,SRV,MOT,REP interno
+    class DB dado

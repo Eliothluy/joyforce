@@ -1,0 +1,67 @@
+%% Máquina de estados da entidade central: Sessao (atributo situacao em classes.mmd)
+%% Todo rótulo segue "evento [guarda] / ação". Cobre cancelamento, falha e prazo.
+stateDiagram-v2
+    direction TB
+
+    state "Criada" as Criada
+    state "Em espera de conexão" as AguardandoConexao
+    state "Conectada" as Conectada
+    state "Em calibração" as EmCalibracao
+    state "Calibrada" as Calibrada
+    state "Configurada" as Configurada
+    state "Em execução" as EmExecucao
+    state "Em andamento" as EmAndamento
+    state "Com pendência" as ComPendencia
+    state "Falha de gravação" as FalhaGravacao
+    state "Desconectada" as Desconectada
+    state "Calibração rejeitada" as CalibracaoRejeitada
+    state "Concluída" as Concluida
+    state "Cancelada" as Cancelada
+
+    [*] --> Criada: criarSessao [paciente cadastrado] / registrarSessao
+
+    Criada --> AguardandoConexao: solicitarConexao [paciente selecionado] / iniciarVerificacao
+    Criada --> Cancelada: cancelarSessao [fisioterapeuta desiste] / registrarCancelamento
+
+    AguardandoConexao --> Conectada: confirmarConexao [resposta ≤ 3,0 s] / registrarConexao
+    AguardandoConexao --> Desconectada: expirarConexao [resposta > 3,0 s ou ausente] / bloquearSessao
+    AguardandoConexao --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    Desconectada --> AguardandoConexao: solicitarConexao [dispositivo disponível] / reiniciarVerificacao
+    Desconectada --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    Conectada --> EmCalibracao: iniciarCalibracao [dispositivo em repouso] / iniciarColeta
+    Conectada --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    EmCalibracao --> Calibrada: registrarReferencia [repouso ≥ 3,0 s e variação ≤ ±50] / registrarReferencia
+    EmCalibracao --> CalibracaoRejeitada: rejeitarCalibracao [variação > ±50 em qualquer eixo] / solicitarNovaCalibracao
+    EmCalibracao --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    CalibracaoRejeitada --> EmCalibracao: iniciarCalibracao [nova tentativa] / reiniciarColeta
+    CalibracaoRejeitada --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    Calibrada --> Configurada: configurarExercicio [parâmetros válidos] / salvarConfiguracao
+    Calibrada --> Calibrada: rejeitarParametros [fora das faixas] / preservarConfiguracao
+    Calibrada --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    Configurada --> EmExecucao: iniciarAvaliacao [consentimento registrado e exercício pronto] / iniciarContagem
+    Configurada --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    EmExecucao --> EmExecucao: contarRepeticao [T-01 válida] / incrementarContador
+    EmExecucao --> EmExecucao: prazoVence [tempo > TMAX] / descartarMovimento
+    EmExecucao --> EmAndamento: registrarResultados [dados obrigatórios presentes] / registrarResultados
+    EmExecucao --> ComPendencia: registrarResultados [dados pendentes] / manterPendencia
+    EmExecucao --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    ComPendencia --> EmAndamento: corrigirPendencia [dados completos] / registrarResultados
+    ComPendencia --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    EmAndamento --> Concluida: concluirAvaliacao [resultados gravados] / classificarAvaliacao
+    EmAndamento --> FalhaGravacao: falharGravacao [erro de persistência] / informarErro
+    EmAndamento --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    FalhaGravacao --> EmAndamento: corrigirPendencia [erro resolvido] / tentarNovamente
+    FalhaGravacao --> Cancelada: cancelarSessao [fisioterapeuta cancela] / registrarCancelamento
+
+    Concluida --> [*]
+    Cancelada --> [*]

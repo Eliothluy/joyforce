@@ -1,0 +1,156 @@
+%% SD-01 — Fluxo único do README (UC-01 a UC-04; RF-01 a RF-11; RNF-01 a RNF-05)
+%% Toda mensagem recebida por InterfaceWeb, ServicoJoyForce, MotorMovimento e RepositorioJoyForce
+%% corresponde a uma operação declarada em classes.mmd.
+sequenceDiagram
+    autonumber
+    actor Fisio as Fisioterapeuta
+    actor Pac as Paciente
+    participant UI as InterfaceWeb
+    participant Srv as ServicoJoyForce
+    participant Mot as MotorMovimento
+    participant HW as DispositivoJoyForce
+    participant Repo as RepositorioJoyForce
+
+    Note over Fisio,Repo: SD-01 · Fluxo único do README · UC-01 a UC-04 · RF-01 a RF-11 · RNF-01 a RNF-05
+    Note over Fisio,Repo: Pré-condição: fisioterapeuta autenticado (RF-01)
+
+    %% UC-01 / RF-01, RF-06
+    Fisio->>Pac: solicita nome, nascimento, lesão e telefone
+    Pac-->>Fisio: informa dados cadastrais
+    Fisio->>UI: cadastrarPaciente(dados)
+    UI->>Srv: cadastrarPaciente(dados)
+
+    alt campo ausente ou inválido (RF-01)
+        Srv-->>UI: exibirPendencia("campo inválido; nada gravado")
+        UI-->>Fisio: destaca o campo para correção
+    else mesmo nome completo + nascimento já cadastrados (RF-01)
+        Srv->>Repo: verificarDuplicidade(nome, nascimento)
+        Repo-->>Srv: receberDuplicidade(encontrada)
+        Srv-->>UI: exibirPendencia("possível duplicidade")
+        alt Fisioterapeuta confirma o novo cadastro
+            Fisio->>UI: confirmarCadastro()
+            UI->>Srv: confirmarCadastro()
+            Srv->>Repo: salvarPaciente(dados)
+        else Fisioterapeuta não confirma
+            Fisio->>UI: cancelarCadastro()
+            UI->>Srv: cancelarCadastro()
+            Srv-->>UI: exibirPendencia("cadastro cancelado")
+        end
+    else campos válidos e sem duplicidade
+        Srv->>Repo: salvarPaciente(dados)
+    end
+
+    Fisio->>UI: registrarConsentimento()
+    UI->>Srv: registrarConsentimento()
+    Srv->>Repo: registrarConsentimento()
+    Srv-->>UI: confirmarCadastro(codigo)
+    UI-->>Fisio: "Cadastro criado; consentimento registrado antes da avaliação (RNF-05)"
+
+    Fisio->>UI: selecionarPaciente(codigo)
+    UI->>Srv: criarSessao(codigo)
+
+    %% UC-02 / RF-02
+    Fisio->>UI: solicitarConexao()
+    UI->>HW: conectar()
+    alt resposta em até 3,0 s inclusive (RF-02)
+        HW-->>UI: identificacao
+        UI->>Srv: confirmarConexao(resposta, tempoMs)
+        Srv-->>UI: exibirEstadoConexao("Conectado")
+        UI-->>Fisio: "Conectado — calibração liberada"
+    else prazo de 3,0 s vence ou dispositivo ausente
+        Note over UI,Srv: relógio: prazo de 3,0 s vence (RF-02)
+        UI->>Srv: expirarConexao()
+        Srv-->>UI: exibirEstadoConexao("Desconectado")
+        UI-->>Fisio: "Desconectado — sessão bloqueada"
+        UI->>Srv: cancelarSessao("sem conexão")
+    end
+
+    %% UC-02 / RF-03
+    Fisio->>UI: iniciarCalibracao()
+    UI->>Mot: coletarAmostra()
+    loop repouso de pelo menos 3,0 s a 50 Hz (RF-03)
+        HW-->>Mot: enviarAmostra(x, y)
+    end
+    Mot->>Mot: avaliarEstabilidade(amostras)
+    Mot-->>Srv: receberEstabilidade(variacao, duracao)
+    alt variação ≤ ±50 unidades em cada eixo e duração ≥ 3,0 s
+        Srv->>Mot: registrarReferencia(referencia)
+        Srv->>Repo: salvarCalibracao(calibracao)
+        Srv-->>UI: confirmarCalibracao()
+        UI-->>Fisio: "Calibração aceita; exercício liberado"
+    else variação > ±50 unidades em qualquer eixo
+        Srv->>Srv: rejeitarCalibracao("instabilidade")
+        Srv-->>UI: exibirPendencia("nova calibração solicitada")
+        UI-->>Fisio: "Sessão bloqueada até calibração válida"
+    end
+
+    %% UC-03 / RF-07
+    Fisio->>UI: configurarExercicio(parametros)
+    UI->>Srv: configurarExercicio(parametros)
+    alt parâmetros fora das faixas (RF-07)
+        Srv->>Srv: rejeitarParametros()
+        Srv-->>UI: exibirPendencia("1..50 rep · 150..900 unid · 5,0..30,0 s")
+        UI-->>Fisio: "configuração anterior preservada"
+    else parâmetros válidos
+        Srv->>Repo: salvarConfiguracao(configuracao)
+    end
+
+    %% UC-03 / RF-04, RF-05, T-01
+    Fisio->>UI: iniciarAvaliacao()
+    UI->>Srv: iniciarAvaliacao()
+
+    loop amostras a 50 Hz durante o exercício (RNF-02, RNF-03)
+        Pac->>HW: executa movimento deslizando o dispositivo sobre a mesa
+        HW-->>Mot: enviarAmostra(x, y)
+        Mot->>Mot: avaliarT01(amostras, limiar, tmax)
+        alt saiu da zona neutra + atingiu limiar + voltou em até TMAX (RF-05, T-01)
+            Mot->>Srv: contarRepeticao()
+            Srv->>Repo: salvarRepeticao(repeticao)
+            Srv-->>UI: exibirResultado(contador)
+            UI-->>Pac: exibirFeedback("repetição válida")
+        else faltou etapa ou TMAX excedido
+            Note over Mot,Srv: relógio: TMAX excedido (RF-05)
+            Mot->>Srv: prazoVence()
+            Mot->>Mot: descartarMovimento("fora de T-01")
+            Mot-->>UI: exibirFeedback("movimento não contabilizado")
+        end
+    end
+
+    %% UC-03 / RF-04, RF-08, RF-09
+    Fisio->>UI: concluirAvaliacao()
+    UI->>Srv: registrarResultados(resultados)
+    Srv->>Repo: salvarAvaliacao(avaliacao)
+    alt falha de gravação ou dado obrigatório pendente
+        Repo-->>Srv: receberErro(motivo)
+        Srv->>Srv: falharGravacao()
+        Srv-->>UI: exibirPendencia("erro/pendência na gravação")
+        Fisio->>UI: corrigirPendencia(dados)
+        UI->>Srv: corrigirPendencia(dados)
+        Srv->>Repo: salvarAvaliacao(avaliacao)
+    else dados obrigatórios presentes e gravação concluída
+        Repo-->>Srv: receberQuantidade(quantidade)
+        Srv->>Srv: classificarAvaliacao(quantidade)
+        Srv->>Srv: concluirAvaliacao()
+        Srv-->>UI: exibirResultado("Avaliação salva · Inicial ou Acompanhamento")
+        UI-->>Fisio: "resultado imediato da sessão"
+        UI-->>Pac: exibirFeedback("evolução semanal")
+    end
+
+    %% UC-04 / RF-10, RF-11
+    Fisio->>UI: consultarHistorico()
+    UI->>Srv: consultarHistorico()
+    Srv->>Repo: buscarAvaliacoes(codigo)
+    Repo-->>Srv: receberAvaliacoes(lista)
+    Srv-->>UI: exibirHistorico(lista)
+    UI-->>Fisio: "histórico em ordem cronológica decrescente"
+
+    Fisio->>UI: compararAvaliacoes(selecionadas)
+    UI->>Srv: compararAvaliacoes(selecionadas)
+    alt menos de 2 selecionadas ou pacientes diferentes (RF-11)
+        Srv-->>UI: exibirPendencia("selecione 2 a 5 avaliações do mesmo paciente")
+        UI-->>Fisio: "comparação recusada com motivo"
+    else 2 a 5 avaliações concluídas do mesmo paciente
+        Srv->>Srv: calcularDiferencas(selecionadas)
+        Srv-->>UI: exibirComparacao(tabela)
+        UI-->>Fisio: "evolução comparada na semana"
+    end

@@ -1,0 +1,33 @@
+%% JoyForce — Visão física: o que roda em qual nó
+flowchart TB
+    subgraph CLIENTE["Nó 1 — Computador da clínica (navegador web)"]
+        UI["Interface Web<br/>(apresentação)"]
+        MOT["Motor de Movimento<br/>(captura, T-01, buffer local)"]
+        UI --- MOT
+    end
+
+    DEV["Dispositivo JoyForce<br/>(protótipo real — hardware externo)"]
+
+    subgraph SERVER["Nó 2 — Servidor de aplicação (Vercel)"]
+        SRV["Serviço JoyForce<br/>(RF-01 a RF-11)"]
+        AUTH["Autenticação<br/>(sessão por cookie)"]
+        SRV --- AUTH
+    end
+
+    subgraph DBNODE["Nó 3 — Banco gerenciado (Postgres) — dentro da fronteira lógica"]
+        REP["Repositório JoyForce<br/>(acesso a dados)"]
+        DB[("PostgreSQL")]
+        REP --- DB
+    end
+
+    DEV -->|"Web Serial/USB · amostras X/Y a 50 Hz"| MOT
+    MOT -->|"solicitação de conexão"| DEV
+    MOT -->|"eventos locais: contagem e referência"| UI
+    UI -->|"HTTPS/JSON · comandos e consultas"| SRV
+    SRV -->|"respostas e feedback"| UI
+    SRV -->|"TCP/Pg via pool"| REP
+
+    classDef hw fill:#eef3f8,stroke:#2b5f8a,stroke-width:1px,color:#10263a
+    classDef app fill:#e6f4ea,stroke:#247247,stroke-width:1.5px,color:#10331d
+    class DEV hw
+    class UI,MOT,SRV,AUTH,REP,DB app

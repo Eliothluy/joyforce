@@ -1,0 +1,34 @@
+%% JoyForce — Casos de Uso (IDs idênticos ao P2 v1.0: UC-01..UC-04)
+%% Sem mudança semântica em relação à ERS v1.0; apenas representação gráfica dos mesmos atores/fluxos.
+flowchart LR
+    FISIO["Fisioterapeuta<br/>(ator principal)"]
+    PAC["Paciente<br/>(ator direto)"]
+    HW["Dispositivo JoyForce<br/>(sistema vizinho)"]
+
+    subgraph SYS["Fronteira do Software JoyForce"]
+        UC01(["UC-01 Cadastrar paciente<br/>RF-01, RF-06"])
+        UC02(["UC-02 Preparar JoyForce<br/>RF-02, RF-03"])
+        UC03(["UC-03 Realizar avaliação<br/>RF-04, RF-05, RF-07, RF-08, RF-09"])
+        UC04(["UC-04 Consultar evolução<br/>RF-10, RF-11"])
+    end
+
+    FISIO --> UC01
+    FISIO --> UC02
+    FISIO --> UC03
+    FISIO --> UC04
+
+    PAC -.->|"fonte dos dados cadastrais"| UC01
+    PAC -->|"executa os movimentos"| UC03
+    PAC -->|"consulta próprio histórico (autorizado)"| UC04
+
+    HW -->|"responde conexão e envia amostras"| UC02
+    HW -->|"amostras X/Y a 50 Hz"| UC03
+
+    UC01 -.->|"seleção habilita"| UC02
+    UC02 -.->|"pré-condição"| UC03
+    UC03 -.->|"resultados gravados"| UC04
+
+    classDef ator fill:#eef3f8,stroke:#2b5f8a,stroke-width:1px,color:#10263a
+    classDef uc fill:#e6f4ea,stroke:#247247,stroke-width:1.5px,color:#10331d
+    class FISIO,PAC,HW ator
+    class UC01,UC02,UC03,UC04 uc

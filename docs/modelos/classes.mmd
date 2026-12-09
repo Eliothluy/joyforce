@@ -1,0 +1,230 @@
+%% JoyForce — Diagrama de Classes (domínio + classes de projeto que recebem mensagens nos SD)
+%% Multiplicidade explícita nas duas pontas de TODA associação.
+%% Nomes idênticos aos do glossário P2 v1.0 e às linhas de vida de SD-01/SD-02.
+classDiagram
+    direction LR
+
+    class Fisioterapeuta {
+        +string codigo
+        +string nome
+        +autenticar()
+        +cadastrarPaciente(dados)
+    }
+
+    class Paciente {
+        +string codigo
+        +string nome
+        +date dataNascimento
+        +string lesaoDiagnostico
+        +string telefone
+        +validarCampos()
+        +localizar()
+    }
+
+    class Consentimento {
+        +datetime dataHora
+        +boolean registrado
+        +registrar(dataHora)
+    }
+
+    class DispositivoJoyForce {
+        +string identificador
+        +boolean conectado
+        +int taxaHz
+        +conectar()
+        +enviarAmostra(x, y)
+    }
+
+    class Sessao {
+        +string codigo
+        +datetime dataInicio
+        +string situacao
+        +boolean conectado
+        +int prazoConexaoMs
+        +solicitarConexao()
+        +confirmarConexao()
+        +expirarConexao()
+        +iniciarCalibracao()
+        +registrarReferencia()
+        +rejeitarCalibracao()
+        +configurarExercicio()
+        +iniciarAvaliacao()
+        +contarRepeticao()
+        +prazoVence()
+        +registrarResultados()
+        +corrigirPendencia()
+        +concluirAvaliacao()
+        +cancelarSessao()
+    }
+
+    class Calibracao {
+        +int referenciaX
+        +int referenciaY
+        +int variacaoMaxX
+        +int variacaoMaxY
+        +int duracaoMs
+        +boolean aceita
+        +coletar()
+        +avaliarEstabilidade()
+        +rejeitar()
+    }
+
+    class Exercicio {
+        +string nome
+        +int repeticoesAlvo
+        +int limiarRepeticao
+        +int tmax
+        +configurar()
+        +validarParametros()
+    }
+
+    class Amostra {
+        +datetime instante
+        +int eixoX
+        +int eixoY
+        +registrar(instante, x, y)
+    }
+
+    class RepeticaoValida {
+        +datetime instanteInicio
+        +datetime instanteFim
+        +int alcance
+        +contar()
+        +avaliarT01()
+    }
+
+    class Avaliacao {
+        +string codigo
+        +datetime dataHora
+        +string situacao
+        +int alcanceFrente
+        +int alcanceTras
+        +int alcanceEsquerda
+        +int alcanceDireita
+        +registrarResultados(resultados)
+        +classificar(quantidade)
+        +concluir()
+        +cancelar()
+    }
+
+    class AvaliacaoInicial {
+        +marcarLinhaDeBase()
+    }
+
+    class AvaliacaoAcompanhamento {
+        +comporHistorico()
+    }
+
+    class Comparacao {
+        +datetime dataHora
+        +int quantidadeAvaliacoes
+        +comparar(selecionadas)
+        +recusar(motivo)
+    }
+
+    class InterfaceWeb {
+        +cadastrarPaciente(dados)
+        +confirmarCadastro()
+        +cancelarCadastro()
+        +registrarConsentimento()
+        +selecionarPaciente(codigo)
+        +solicitarConexao()
+        +iniciarCalibracao()
+        +confirmarCalibracao()
+        +configurarExercicio(parametros)
+        +iniciarAvaliacao()
+        +concluirAvaliacao()
+        +corrigirPendencia(dados)
+        +consultarHistorico()
+        +compararAvaliacoes(selecionadas)
+        +cancelarSessao(motivo)
+        +exibirEstadoConexao(estado)
+        +exibirPendencia(motivo)
+        +exibirResultado(resultado)
+        +exibirHistorico(lista)
+        +exibirComparacao(tabela)
+        +exibirFeedback(mensagem)
+    }
+
+    class ServicoJoyForce {
+        +cadastrarPaciente(dados)
+        +confirmarCadastro()
+        +cancelarCadastro()
+        +registrarConsentimento()
+        +criarSessao(codigo)
+        +confirmarConexao(resposta, tempoMs)
+        +expirarConexao()
+        +registrarReferencia(referencia)
+        +rejeitarCalibracao(motivo)
+        +rejeitarParametros()
+        +configurarExercicio(parametros)
+        +iniciarAvaliacao()
+        +contarRepeticao()
+        +prazoVence()
+        +registrarResultados(resultados)
+        +falharGravacao()
+        +corrigirPendencia(dados)
+        +classificarAvaliacao(quantidade)
+        +calcularDiferencas(selecionadas)
+        +concluirAvaliacao()
+        +cancelarSessao(motivo)
+        +consultarHistorico()
+        +compararAvaliacoes(selecionadas)
+        +receberDuplicidade(encontrada)
+        +receberEstabilidade(variacao, duracao)
+        +receberErro(motivo)
+        +receberQuantidade(quantidade)
+        +receberAvaliacoes(lista)
+    }
+
+    class MotorMovimento {
+        +coletarAmostra()
+        +enviarAmostra(x, y)
+        +avaliarEstabilidade(amostras)
+        +registrarReferencia(referencia)
+        +avaliarT01(amostras, limiar, tmax)
+        +contarRepeticao()
+        +descartarMovimento(motivo)
+    }
+
+    class RepositorioJoyForce {
+        +verificarDuplicidade(nome, nascimento)
+        +salvarPaciente(dados)
+        +registrarConsentimento()
+        +salvarCalibracao(calibracao)
+        +salvarConfiguracao(configuracao)
+        +salvarRepeticao(repeticao)
+        +salvarAvaliacao(avaliacao)
+        +buscarAvaliacoes(codigo)
+    }
+
+    %% Generalização: RF-04 classifica a avaliação em inicial ou de acompanhamento.
+    Avaliacao <|-- AvaliacaoInicial
+    Avaliacao <|-- AvaliacaoAcompanhamento
+
+    %% Agregação: a avaliação agrega as repetições válidas produzidas na sessão (RF-08).
+    Avaliacao "0..1" o-- "0..*" RepeticaoValida : agrega resultados
+    Sessao "1" o-- "0..*" Amostra : recebe
+
+    %% Associações de domínio — multiplicação explícita nas duas pontas.
+    Fisioterapeuta "1" --> "0..*" Paciente : cadastra
+    Fisioterapeuta "1" --> "0..*" Avaliacao : interpreta
+    Paciente "1" --> "0..1" Consentimento : possui
+    Paciente "1" --> "0..*" Sessao : realiza
+    Paciente "1" --> "0..*" Avaliacao : possui
+    Sessao "0..*" --> "0..1" DispositivoJoyForce : usa
+    Sessao "1" --> "0..1" Calibracao : registra
+    Sessao "1" --> "0..1" Exercicio : configura
+    Sessao "1" --> "0..*" RepeticaoValida : conta
+    Sessao "1" --> "0..1" Avaliacao : gera
+    Avaliacao "2..5" --> "0..*" Comparacao : comparada em
+    Consentimento "1" --> "0..1" Avaliacao : autoriza
+
+    %% Classes de projeto que aparecem como linhas de vida em SD-01/SD-02.
+    InterfaceWeb "1" --> "1" ServicoJoyForce : solicita
+    ServicoJoyForce "1" --> "1" MotorMovimento : delega tempo real
+    MotorMovimento "1" --> "1" ServicoJoyForce : devolve contagem
+    ServicoJoyForce "1" --> "1" RepositorioJoyForce : persiste
+    MotorMovimento "1" --> "0..1" DispositivoJoyForce : lê amostras de
+    ServicoJoyForce "1" --> "0..*" Sessao : orquestra
+    InterfaceWeb "1" --> "0..*" Sessao : apresenta
