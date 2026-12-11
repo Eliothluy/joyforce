@@ -33,6 +33,7 @@ classDiagram
         +int taxaHz
         +conectar()
         +enviarAmostra(x, y)
+        +executarMovimento()
     }
 
     class Sessao {
@@ -123,6 +124,7 @@ classDiagram
     }
 
     class InterfaceWeb {
+        +confirmarConexao(identificacao)
         +cadastrarPaciente(dados)
         +confirmarCadastro()
         +cancelarCadastro()

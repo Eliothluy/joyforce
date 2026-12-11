@@ -42,6 +42,12 @@ Transformar esforço invisível em progresso visível: o sistema captura os movi
 
 Para adicionar colaboradores: GitHub → Settings → Collaborators and teams → Add people.
 
+## Modelagem UML (P3)
+
+- Documento consolidado: [`docs/P3_Equipe01_Modelos.md`](./docs/P3_Equipe01_Modelos.md)
+- Diagramas (fontes `.mmd` e imagens `.png`/`.svg`): [`docs/modelos/`](./docs/modelos/)
+- Decisão arquitetural ADR 0001: [`docs/adr/0001-arquitetura.md`](./docs/adr/0001-arquitetura.md)
+
 ## Limitações
 
 Ver [`LIMITACOES.md`](./LIMITACOES.md).

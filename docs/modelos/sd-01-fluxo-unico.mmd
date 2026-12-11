@@ -21,7 +21,7 @@ sequenceDiagram
     UI->>Srv: cadastrarPaciente(dados)
 
     alt campo ausente ou inválido (RF-01)
-        Srv-->>UI: exibirPendencia("campo inválido; nada gravado")
+        Srv-->>UI: exibirPendencia("campo inválido e nada gravado")
         UI-->>Fisio: destaca o campo para correção
     else mesmo nome completo + nascimento já cadastrados (RF-01)
         Srv->>Repo: verificarDuplicidade(nome, nascimento)
@@ -44,7 +44,7 @@ sequenceDiagram
     UI->>Srv: registrarConsentimento()
     Srv->>Repo: registrarConsentimento()
     Srv-->>UI: confirmarCadastro(codigo)
-    UI-->>Fisio: "Cadastro criado; consentimento registrado antes da avaliação (RNF-05)"
+    UI-->>Fisio: "Cadastro criado e consentimento registrado antes da avaliação (RNF-05)"
 
     Fisio->>UI: selecionarPaciente(codigo)
     UI->>Srv: criarSessao(codigo)
@@ -53,7 +53,7 @@ sequenceDiagram
     Fisio->>UI: solicitarConexao()
     UI->>HW: conectar()
     alt resposta em até 3,0 s inclusive (RF-02)
-        HW-->>UI: identificacao
+        HW-->>UI: confirmarConexao(identificacao)
         UI->>Srv: confirmarConexao(resposta, tempoMs)
         Srv-->>UI: exibirEstadoConexao("Conectado")
         UI-->>Fisio: "Conectado — calibração liberada"
@@ -77,7 +77,7 @@ sequenceDiagram
         Srv->>Mot: registrarReferencia(referencia)
         Srv->>Repo: salvarCalibracao(calibracao)
         Srv-->>UI: confirmarCalibracao()
-        UI-->>Fisio: "Calibração aceita; exercício liberado"
+        UI-->>Fisio: "Calibração aceita e exercício liberado"
     else variação > ±50 unidades em qualquer eixo
         Srv->>Srv: rejeitarCalibracao("instabilidade")
         Srv-->>UI: exibirPendencia("nova calibração solicitada")
@@ -100,7 +100,7 @@ sequenceDiagram
     UI->>Srv: iniciarAvaliacao()
 
     loop amostras a 50 Hz durante o exercício (RNF-02, RNF-03)
-        Pac->>HW: executa movimento deslizando o dispositivo sobre a mesa
+        Pac->>HW: executarMovimento()
         HW-->>Mot: enviarAmostra(x, y)
         Mot->>Mot: avaliarT01(amostras, limiar, tmax)
         alt saiu da zona neutra + atingiu limiar + voltou em até TMAX (RF-05, T-01)

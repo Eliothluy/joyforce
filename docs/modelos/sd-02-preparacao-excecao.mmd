@@ -27,13 +27,13 @@ sequenceDiagram
         else Fisioterapeuta tenta novamente
             Fisio->>UI: solicitarConexao()
             UI->>HW: conectar()
-            HW-->>UI: identificacao
+            HW-->>UI: confirmarConexao(identificacao)
             UI->>Srv: confirmarConexao(resposta, tempoMs)
             Srv-->>UI: exibirEstadoConexao("Conectado")
             UI-->>Fisio: "Conectado — calibração liberada"
         end
     else dispositivo responde em até 3,0 s (RF-02)
-        HW-->>UI: identificacao
+        HW-->>UI: confirmarConexao(identificacao)
         UI->>Srv: confirmarConexao(resposta, tempoMs)
         Srv-->>UI: exibirEstadoConexao("Conectado")
     end
@@ -48,7 +48,7 @@ sequenceDiagram
 
     alt variação > ±50 unidades em qualquer eixo (RF-03)
         Srv->>Srv: rejeitarCalibracao("instabilidade")
-        Srv-->>UI: exibirPendencia("referência rejeitada; nova tentativa")
+        Srv-->>UI: exibirPendencia("referência rejeitada e nova tentativa")
         UI-->>Fisio: "Sessão bloqueada — nenhuma referência aplicada"
         Fisio->>UI: iniciarCalibracao()
         UI->>Mot: coletarAmostra()
@@ -65,7 +65,7 @@ sequenceDiagram
         Srv->>Mot: registrarReferencia(referencia)
         Srv->>Repo: salvarCalibracao(calibracao)
         Srv-->>UI: confirmarCalibracao()
-        UI-->>Fisio: "Calibração aceita; exercício liberado"
+        UI-->>Fisio: "Calibração aceita e exercício liberado"
     end
 
     opt Fisioterapeuta desiste antes de configurar o exercício
