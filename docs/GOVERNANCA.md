@@ -99,7 +99,7 @@ Links para abertura:
 - https://github.com/Eliothluy/joyforce/compare/homologacao...staging?expand=1
 - https://github.com/Eliothluy/joyforce/compare/main...homologacao?expand=1
 
-A tag `v0.1.0` permanece em `74ee35a`; mudanças de governança entrarão em `v0.2.0` após o aceite.
+A tag `v0.1.0` permanece em `74ee35a`; mudanças de governança entrarão em `v0.2.0` após o aceite. A **release no GitHub** de `v0.1.0` ainda não foi publicada: o workflow de release está nesta branch de governança e só passará a reagir a tags depois de promovido a `main`; sem token não foi possível criar a release pela API. A tag anotada, sim, já está publicada (`git ls-remote` confirma o objeto `94208e7` apontando para `74ee35a`).
 
 ## 5. Observações sobre a solicitação original
 

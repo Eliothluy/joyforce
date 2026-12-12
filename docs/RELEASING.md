@@ -46,6 +46,6 @@ git push origin v0.2.0
 
 | Versão | Commit | Situação |
 |---|---|---|
-| `v0.1.0` | `74ee35a` | Publicada em 12/12/2026. Primeira tag do projeto, coerente com `package.json` (`0.1.0`). Estado validado com `npm run typecheck` e `npm run build`. Inclui o aplicativo web e a entrega P3 (modelos UML e ADR 0001). |
+| `v0.1.0` | `74ee35a` | Tag anotada publicada em 12/12/2026. Primeira tag do projeto, coerente com `package.json` (`0.1.0`). Estado validado com `npm run typecheck` e `npm run build`. Inclui o aplicativo web e a entrega P3 (modelos UML e ADR 0001). As notas de release no GitHub ficam pendentes até o workflow de release ser promovido a `main`. |
 
 Não existiam tags ou releases antes desta. Nenhuma versão foi criada artificialmente para preencher o histórico.
