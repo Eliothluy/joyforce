@@ -44,11 +44,50 @@ Para adicionar colaboradores: GitHub → Settings → Collaborators and teams �
 
 ## Governança e contribuição
 
-- Versão oficial atual: `v0.1.0` (`package.json` `0.1.0`).
-- Branches permanentes: `main` (produção), `staging` (integração), `homologacao` (aceite).
-- Como contribuir e padrão de commits: [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md)
-- Versionamento e releases: [`docs/RELEASING.md`](./docs/RELEASING.md)
-- Auditoria, ações aplicadas e configurações remotas pendentes: [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md)
+Versão oficial atual: `v0.1.0` (`package.json` `0.1.0`). Branches permanentes: `main` (produção), `staging` (integração) e `homologacao` (aceite). Registro completo em [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md).
+
+### Auditoria inicial (12/12/2026)
+
+- 13 commits: 8 em Conventional Commits e 5 fora do padrão (`Initial commit`, `Add files via upload`, `Update README.md`, `atualizacao do aplicativo web joyforce...`, `foto do circuito e um progresso na p3`).
+- Apenas `main` (`74ee35a`), desprotegida; nenhuma tag, nenhuma release e nenhum `.github/workflows`.
+- `AGENTS.md` afirmava "docs-only repo, no code, build, test, lint, or CI", contrariando o monólito Next.js + Prisma; `prisma/schema.prisma` citava ERS v0.1 apesar de existirem v1.0 e P3; um `.jpeg` ficou solto na raiz.
+- `npm run typecheck` e `npm run build` passavam localmente.
+- Não houve `reset --hard`, `push --force`, reescrita de histórico nem exclusão de branches. Nenhuma alteração existente foi descartada.
+
+### Ações aplicadas
+
+| Ação | Resultado |
+|---|---|
+| `staging` a partir de `main` | Publicada como `origin/staging`, com upstream configurado |
+| `homologacao` a partir de `staging` | Publicada como `origin/homologacao`, com upstream configurado |
+| `main` preservada | Continua como branch padrão (`origin/HEAD → origin/main`), sem reescrita |
+| Primeira versão oficial | Tag anotada `v0.1.0` em `74ee35a`, publicada; coerente com `package.json` |
+| CI | `.github/workflows/ci.yml`: valida commits, roda `npm ci`, `npm run typecheck` e `npm run build` em PRs e pushes nas três branches permanentes |
+| Release | `.github/workflows/release.yml`: exige que a tag esteja em `main`, gera notas e marca `-rc.*` como pré-release |
+| Padronização | `.github/scripts/check-commits.sh`, `.github/pull_request_template.md` e templates de issue |
+| Documentação | `docs/CONTRIBUTING.md`, `docs/RELEASING.md`, `docs/GOVERNANCA.md`; README atualizado; cabeçalho do Prisma corrigido para ERS v1.0/P3 |
+| Disciplina de branch | Mudanças em `chore/governance-setup` (`d570709`, `b34aa5f`) — nenhum commit direto em branch permanente |
+
+### Validações executadas
+
+- `npm run typecheck`, `npm run build`, `npm ci --dry-run`, `git diff --check` — todos OK.
+- YAML dos workflows parseado com PyYAML; `bash -n` no verificador de commits — OK.
+- Verificador aprovou títulos válidos e rejeitou `foto do circuito`; intervalo `main..HEAD` passou.
+- `git ls-remote --heads --tags origin` confirma as 4 branches e a tag anotada `v0.1.0` apontando para `74ee35a`.
+
+### Fluxo e pendências
+
+```text
+feature|fix|docs|refactor|chore/* → staging → homologacao → main
+hotfix/* (a partir de main) → main → sincroniza staging e homologacao
+```
+
+Regras em [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) e SemVer em [`docs/RELEASING.md`](./docs/RELEASING.md).
+
+- **Branch protection:** como `gh` não estava autenticado e não havia `GH_TOKEN`, não foi possível aplicar proteção remota; os comandos prontos estão em `docs/GOVERNANCA.md`.
+- **Release do GitHub:** a tag `v0.1.0` está publicada, mas as notas de release ficam pendentes até o workflow ser promovido a `main`.
+- **PRs de promoção:** `chore/governance-setup → staging → homologacao → main`; links em `docs/GOVERNANCA.md`.
+- **A decidir pela equipe/professor:** atualizar `AGENTS.md`, preencher integrantes e professor no README, mover o JPEG da raiz para `docs/` e migrar `prisma db push` para migrations versionadas.
 
 ## Modelagem UML (P3)
 
