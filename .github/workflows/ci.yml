@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, staging, homologacao]
+  push:
+    branches: [main, staging, homologacao]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Valores fictícios apenas para `prisma generate` e build; nenhuma conexão é feita.
+env:
+  DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/joyforce
+  AUTH_SECRET: ci-only-secret-not-used-in-production-0123456789
+
+jobs:
+  commits:
+    name: Conventional Commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Valida título do PR e commits do intervalo
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/check-commits.sh "$BASE_SHA" "$HEAD_SHA" "$PR_TITLE"
+
+  quality:
+    name: Typecheck e build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build

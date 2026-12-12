@@ -42,6 +42,14 @@ Transformar esforço invisível em progresso visível: o sistema captura os movi
 
 Para adicionar colaboradores: GitHub → Settings → Collaborators and teams → Add people.
 
+## Governança e contribuição
+
+- Versão oficial atual: `v0.1.0` (`package.json` `0.1.0`).
+- Branches permanentes: `main` (produção), `staging` (integração), `homologacao` (aceite).
+- Como contribuir e padrão de commits: [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md)
+- Versionamento e releases: [`docs/RELEASING.md`](./docs/RELEASING.md)
+- Auditoria, ações aplicadas e configurações remotas pendentes: [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md)
+
 ## Modelagem UML (P3)
 
 - Documento consolidado: [`docs/P3_Equipe01_Modelos.md`](./docs/P3_Equipe01_Modelos.md)

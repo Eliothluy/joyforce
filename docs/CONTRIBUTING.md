@@ -1,0 +1,82 @@
+# Contribuindo para o JoyForce
+
+Este documento define o fluxo de desenvolvimento adotado pela Equipe 1. Ele complementa a ERS v1.0 e o P3; não altera IDs, limiares nem requisitos.
+
+## 1. Branches permanentes
+
+| Branch | Papel | Como recebe mudanças |
+|---|---|---|
+| `main` | Produção e referência de releases oficiais. | Somente PR aprovado a partir de `homologacao` (ou `hotfix/*`); CI obrigatório; force push e exclusão bloqueados. |
+| `staging` | Integração técnica de funcionalidades. | PR de `feature/*`, `fix/*`, `docs/*`, `refactor/*` ou `chore/*`; CI obrigatório. |
+| `homologacao` | Validação funcional e aceite dos critérios. | PR a partir de `staging`; registra o resultado do aceite; promoção para `main` por PR aprovado. |
+
+`main` permanece como branch padrão. Nenhuma branch permanente é excluída ou reescrita.
+
+## 2. Branches temporárias
+
+Use exatamente um destes prefixos:
+
+```text
+feature/nome-da-funcionalidade
+fix/nome-da-correcao
+hotfix/nome-da-correcao-urgente
+docs/nome-da-documentacao
+refactor/nome-da-refatoracao
+chore/nome-da-tarefa
+```
+
+Fluxo padrão:
+
+```text
+feature/* ──> staging ──> homologacao ──> main
+```
+
+Correção urgente em produção: crie `hotfix/*` a partir de `main`, abra PR para `main`, publique a release corretiva e depois sincronize `staging` e `homologacao` com `main` via PR — sem force push.
+
+> Regra prática: nunca desenvolva diretamente em `main`, `staging` ou `homologacao`. A exceção registrada foi o commit bootstrap de governança, feito em `chore/governance-setup` justamente para respeitar essa regra.
+
+## 3. Conventional Commits
+
+Formato: `tipo(escopo opcional): descrição no imperativo`.
+
+Tipos aceitos pelo verificador em `.github/scripts/check-commits.sh`:
+`feat`, `fix`, `docs`, `chore`, `refactor`, `style`, `test`, `perf`, `build`, `ci`, `revert`.
+
+Exemplos:
+
+```text
+feat: adiciona cadastro de pacientes
+feat(api): expõe comparação de avaliações
+fix: corrige validação de sessão
+docs: atualiza guia de release
+chore: configura proteção de branches
+refactor(db): separa repositório de avaliações
+test: cobre tabela T-01
+ci: adiciona workflow de typecheck
+```
+
+Mudanças incompatíveis usam `!` antes dos dois-pontos, por exemplo `feat(api)!: troca formato do token`. O título do PR precisa seguir o mesmo padrão. O workflow `CI` rejeita títulos e commits fora do padrão.
+
+## 4. Verificação local antes do PR
+
+```bash
+npm ci
+npm run typecheck
+npm run build
+git diff --check
+```
+
+O workflow `.github/workflows/ci.yml` repete typecheck e build em toda PR e em todo push nas branches permanentes. Variáveis `DATABASE_URL` e `AUTH_SECRET` no CI são valores fictícios usados apenas por `prisma generate`.
+
+## 5. Checklist da PR
+
+1. Destino correto conforme o fluxo da seção 2.
+2. Título e commits em Conventional Commits.
+3. CI verde.
+4. Tabela do template preenchida.
+5. Documentação afetada atualizada (README, `docs/`, `IA.md` e `LIMITACOES.md` quando aplicável).
+6. Nenhum ID ou limiar da ERS v1.0 alterado sem registro.
+
+## 6. Versionamento
+
+Releases são feitas somente a partir de `main`, com tags anotadas `vMAJOR.MINOR.PATCH`. Regras detalhadas em [`RELEASING.md`](./RELEASING.md).

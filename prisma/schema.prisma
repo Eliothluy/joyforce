@@ -1,7 +1,7 @@
 // Schema do JoyForce — Postgres 16 (Docker local / Neon em produção).
 //
-// Identificadores e nomes em pt-BR para casar com o ERS (P2, v0.1) e com
-// src/lib/domain/contratos.ts. Os ids dos dados do seed são determinísticos
+// Identificadores e nomes em pt-BR para casar com a ERS (P2, v1.0), com o P3
+// e com src/lib/domain/contratos.ts. Os ids dos dados do seed são determinísticos
 // (usr_ana, pac_maria, ses_maria_01…) para facilitar upserts e testes.
 //
 // Fluxo único do ERS: cadastrar paciente → conectar e calibrar → avaliação
