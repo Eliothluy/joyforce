@@ -86,7 +86,6 @@ hotfix/* (a partir de main) → main → sincroniza staging e homologacao
 
 Regras em [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) e SemVer em [`docs/RELEASING.md`](./docs/RELEASING.md).
 
-- **Branch protection:** como `gh` não estava autenticado e não havia `GH_TOKEN`, não foi possível aplicar proteção remota; os comandos prontos estão em `docs/GOVERNANCA.md`.
 - **Release do GitHub:** a tag `v0.1.0` está publicada, mas as notas de release ficam pendentes até o workflow ser promovido a `main`.
 - **PRs de promoção:** `chore/governance-setup → staging → homologacao → main`; links em `docs/GOVERNANCA.md`.
 - **Dívida técnica:** `npm audit --omit=dev --audit-level=high` aponta vulnerabilidades em dependências de produção (principalmente Zod 3); corrigir exige atualização com breaking change.
