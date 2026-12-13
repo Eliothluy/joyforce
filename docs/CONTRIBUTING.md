@@ -62,11 +62,12 @@ Mudanças incompatíveis usam `!` antes dos dois-pontos, por exemplo `feat(api)!
 ```bash
 npm ci
 npm run typecheck
+npm run test:coverage
 npm run build
 git diff --check
 ```
 
-O workflow `.github/workflows/ci.yml` repete typecheck e build em toda PR e em todo push nas branches permanentes. Variáveis `DATABASE_URL` e `AUTH_SECRET` no CI são valores fictícios usados apenas por `prisma generate`.
+Os testes ficam em `tests/` e usam Vitest. A cobertura é apurada sobre os módulos puros de domínio e dispositivo (`maquina-repeticao.ts`, `tipos.ts`, `constantes.ts`, `contratos.ts`) com limites mínimos de 80% em linhas/funções/declarações e 75% em desvios. O workflow `.github/workflows/ci.yml` repete commits, testes, typecheck e build em toda PR e em todo push nas branches permanentes, e anexa o relatório de cobertura como artefato. Variáveis `DATABASE_URL` e `AUTH_SECRET` no CI são valores fictícios usados apenas por `prisma generate`.
 
 ## 5. Checklist da PR
 

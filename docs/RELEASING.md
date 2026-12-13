@@ -30,6 +30,7 @@ Enquanto `MAJOR` for `0`, o projeto está em fase de desenvolvimento: `MINOR` po
 ```bash
 npm ci
 npm run typecheck
+npm run test:coverage
 npm run build
 ```
 

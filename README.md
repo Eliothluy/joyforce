@@ -62,7 +62,7 @@ Versão oficial atual: `v0.1.0` (`package.json` `0.1.0`). Branches permanentes: 
 | `homologacao` a partir de `staging` | Publicada como `origin/homologacao`, com upstream configurado |
 | `main` preservada | Continua como branch padrão (`origin/HEAD → origin/main`), sem reescrita |
 | Primeira versão oficial | Tag anotada `v0.1.0` em `74ee35a`, publicada; coerente com `package.json` |
-| CI | `.github/workflows/ci.yml`: valida commits, roda `npm ci`, `npm run typecheck` e `npm run build` em PRs e pushes nas três branches permanentes |
+| CI | `.github/workflows/ci.yml`: valida commits, roda `npm ci`, `npm run test:coverage`, `npm run typecheck` e `npm run build` em PRs e pushes nas três branches permanentes, anexando o relatório de cobertura |
 | Release | `.github/workflows/release.yml`: exige que a tag esteja em `main`, gera notas e marca `-rc.*` como pré-release |
 | Padronização | `.github/scripts/check-commits.sh`, `.github/pull_request_template.md` e templates de issue |
 | Documentação | `docs/CONTRIBUTING.md`, `docs/RELEASING.md`, `docs/GOVERNANCA.md`; README atualizado; cabeçalho do Prisma corrigido para ERS v1.0/P3 |
@@ -71,6 +71,8 @@ Versão oficial atual: `v0.1.0` (`package.json` `0.1.0`). Branches permanentes: 
 ### Validações executadas
 
 - `npm run typecheck`, `npm run build`, `npm ci --dry-run`, `git diff --check` — todos OK.
+- `npm run test:coverage` — 26 testes aprovados; cobertura de 98,73% em declarações, 92,3% em desvios, 94,44% em funções e 98,66% em linhas (limites: 80/75/80/80).
+- Testes em `tests/` com Vitest: T-01/RF-05, cadastro/calibração/lote, constantes da ERS e prazo de conexão RF-02. CI executa testes, typecheck e build e anexa o relatório de cobertura.
 - YAML dos workflows parseado com PyYAML; `bash -n` no verificador de commits — OK.
 - Verificador aprovou títulos válidos e rejeitou `foto do circuito`; intervalo `main..HEAD` passou.
 - `git ls-remote --heads --tags origin` confirma as 4 branches e a tag anotada `v0.1.0` apontando para `74ee35a`.
@@ -87,6 +89,7 @@ Regras em [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) e SemVer em [`docs/RE
 - **Branch protection:** como `gh` não estava autenticado e não havia `GH_TOKEN`, não foi possível aplicar proteção remota; os comandos prontos estão em `docs/GOVERNANCA.md`.
 - **Release do GitHub:** a tag `v0.1.0` está publicada, mas as notas de release ficam pendentes até o workflow ser promovido a `main`.
 - **PRs de promoção:** `chore/governance-setup → staging → homologacao → main`; links em `docs/GOVERNANCA.md`.
+- **Dívida técnica:** `npm audit --omit=dev --audit-level=high` aponta vulnerabilidades em dependências de produção (principalmente Zod 3); corrigir exige atualização com breaking change.
 - **A decidir pela equipe/professor:** atualizar `AGENTS.md`, preencher integrantes e professor no README, mover o JPEG da raiz para `docs/` e migrar `prisma db push` para migrations versionadas.
 
 ## Modelagem UML (P3)

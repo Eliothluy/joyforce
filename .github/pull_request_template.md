@@ -18,6 +18,7 @@
 
 - [ ] Título do PR e commits seguem Conventional Commits
 - [ ] `npm run typecheck` passa
+- [ ] `npm run test:coverage` passa e a cobertura atende aos limites
 - [ ] `npm run build` passa
 - [ ] IDs e limiares da ERS v1.0 foram preservados quando aplicável
 - [ ] `IA.md` recebeu entrada datada quando houve apoio de IA

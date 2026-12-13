@@ -28,7 +28,7 @@ Não foram usados `reset --hard`, `push --force`, reescrita de histórico nem ex
 | `main` preservada como padrão e sem reescrita | API: `"default_branch": "main"`; `origin/HEAD -> origin/main` |
 | Primeira tag anotada `v0.1.0` em `main` | `git tag --list --sort=-v:refname` → `v0.1.0`; `git push origin v0.1.0` confirmado |
 | Coerência de versão | `package.json` → `"version": "0.1.0"` |
-| CI de commits e qualidade | `.github/workflows/ci.yml` (PRs e pushes nas três branches permanentes; `npm ci`, typecheck, build) |
+| CI de commits, testes e qualidade | `.github/workflows/ci.yml` (PRs e pushes nas três branches permanentes; `npm ci`, validação de commits, `npm run test:coverage`, typecheck, build e artefato de cobertura) |
 | Verificador de Conventional Commits | `.github/scripts/check-commits.sh` (título do PR + intervalo `base..head`) |
 | Release automatizado a partir de tags | `.github/workflows/release.yml` (valida ancestralidade em `main`, gera notas, marca `-rc.*` como pré-release) |
 | Templates | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md` |
@@ -39,6 +39,8 @@ Não foram usados `reset --hard`, `push --force`, reescrita de histórico nem ex
 
 Validações locais executadas no estado tagged: `npm run typecheck` (OK) e `npm run build` (OK, 7 páginas estáticas geradas, 21 rotas listadas).
 
+**Camada de testes adicionada (12/12/2026):** Vitest 5 com `@vitest/coverage-v8`, scripts `test`, `test:watch` e `test:coverage`, configuração em `vitest.config.mts` (alias `@` → `src`, limites mínimos de cobertura) e 26 testes em `tests/` cobrindo T-01/RF-05 (fronteira inclusiva de TMAX, limiar, sentido negativo, estados, reinício), validações de cadastro/calibração/lote (RF-01/RF-03/RF-08), constantes da ERS e formatação pt-BR, além do prazo de 3,0 s da conexão (RF-02). Resultado local: **26/26 testes aprovados**, cobertura de 98,73% em declarações, 92,3% em desvios, 94,44% em funções e 98,66% em linhas. `npm audit --omit=dev --audit-level=high` ainda acusa vulnerabilidades em dependências de produção (principalmente Zod 3); a correção exige atualização com breaking change e está registrada como dívida técnica — não foi aplicada nesta entrega.
+
 ## 3. Pendente de acesso ao GitHub (sem token)
 
 `gh auth status` reportou "You are not logged into any GitHub hosts" e não havia `GH_TOKEN`. Portanto não foi possível alterar configurações remotas. Com um token de escrita, execute:
@@ -47,7 +49,7 @@ Validações locais executadas no estado tagged: `npm run typecheck` (OK) e `npm
 # Proteção de main (revisão, CI, bloqueio de force push e exclusão)
 gh api --method PUT repos/Eliothluy/joyforce/branches/main/protection --input - <<'JSON'
 {
-  "required_status_checks": {"strict": true, "contexts": ["Typecheck e build", "Conventional Commits"]},
+  "required_status_checks": {"strict": true, "contexts": ["Conventional Commits", "Testes unitários e cobertura", "Typecheck e build"]},
   "enforce_admins": true,
   "required_pull_request_reviews": {"required_approving_review_count": 1, "dismiss_stale_reviews": true},
   "restrictions": null,
@@ -60,7 +62,7 @@ JSON
 for br in staging homologacao; do
   gh api --method PUT "repos/Eliothluy/joyforce/branches/$br/protection" --input - <<'JSON'
 {
-  "required_status_checks": {"strict": true, "contexts": ["Typecheck e build", "Conventional Commits"]},
+  "required_status_checks": {"strict": true, "contexts": ["Conventional Commits", "Testes unitários e cobertura", "Typecheck e build"]},
   "enforce_admins": false,
   "required_pull_request_reviews": {"required_approving_review_count": 1, "dismiss_stale_reviews": true},
   "restrictions": null,
