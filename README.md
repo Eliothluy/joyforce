@@ -1,106 +1,86 @@
-# joyforce
+# JoyForce
 
-Repositório para o trabalho de engenharia de software 2026.4, na Universidade Federal do Pará.
+JoyForce é um sistema web para acompanhar a fisioterapia de pessoas com dificuldade motora no braço. A proposta é registrar os movimentos feitos com o dispositivo JoyForce durante uma sessão, contar as repetições válidas e guardar as avaliações do paciente para que o fisioterapeuta acompanhe a evolução entre uma sessão e outra.
 
-## 🎯 Problema
+O problema é conhecido de quem passa por reabilitação: os exercícios são repetitivos, o progresso é difícil de perceber no dia a dia e essa falta de retorno costuma derrubar a aderência. O JoyForce reúne informações da sessão — amplitude dos movimentos, repetições e constância semanal — em uma ficha que pode ser consultada depois. Não é um diagnóstico nem uma prescrição: a decisão clínica continua com o fisioterapeuta.
 
-Pessoas com dificuldades motoras no braço abandonam a fisioterapia por falta de estímulo e por não enxergarem progresso. O tratamento é repetitivo, cansativo e o paciente não sabe se está melhorando, o que derruba a aderência.
+O projeto é desenvolvido na disciplina EC01025 — Engenharia de Software (2026.4, ITEC/UFPA), pela Equipe 1 (JoyForce): Kleberton Miranda, Elioth Almeida, Nikolle Lima, João Augusto Rocha e Bárbara Cecim, com o Prof. Victor Ferreira. O código está em https://github.com/Eliothluy/joyforce.
 
-## 👥 Usuários
+## Quem usa
 
-1. **Paciente com dificuldade motora no braço** — usuário principal, faz as sessões em casa/clínica.
-2. **Fisioterapeuta** — acompanha a evolução e ajusta o plano.
-3. **Gestor/dono de clínica-hospital** *(stakeholder indireto)* — visualiza aderência agregada, não usa o fluxo diário.
+- **Fisioterapeuta:** cadastra pacientes, prepara e acompanha as sessões e lê os resultados na ficha de cada paciente. É quem opera o sistema no dia a dia.
+- **Paciente:** executa os movimentos propostos. O resultado da sessão entra no histórico usado nas comparações seguintes.
+- **Clínica ou centro de reabilitação:** tem interesse no acompanhamento, mas não participa do fluxo diário. Nesta versão não há um painel gerencial completo.
 
-## 💡 Proposta de Valor
+## Como funciona uma sessão
 
-Transformar esforço invisível em progresso visível: o sistema captura os movimentos do hardware no braço e mostra, em linguagem simples, o quanto o paciente evoluiu em amplitude, repetições e constância semana a semana — motivando a continuar e dando ao fisio dados objetivos.
+1. **Cadastro.** O fisioterapeuta informa nome, data de nascimento, lesão ou diagnóstico e telefone com 10 dígitos. O formulário valida os campos antes de gravar.
+2. **Conexão e calibração.** O dispositivo precisa confirmar a conexão em até 3 s. Depois, o paciente fica em repouso por 3 s; a referência é aceita quando a variação do sinal é de até 50 unidades. Se o prazo vencer ou a variação passar do limite, a sessão não avança e é feita uma nova tentativa.
+3. **Execução.** O exercício padrão usa uma zona neutra de -30 a 30, limiar de 120 unidades e tempo máximo de 10 s por movimento. Uma repetição conta quando o sinal sai da zona neutra, atinge o limiar e volta em até 10 s. O contador e o gráfico do sinal são atualizados no navegador enquanto o paciente se move.
+4. **Resultado.** A sessão guarda o total de repetições válidas e a maior amplitude observada. A primeira sessão concluída gera a avaliação **inicial**; as seguintes geram avaliações de **acompanhamento**. A tela de resultado compara o desempenho com a sessão anterior e com a avaliação inicial.
+5. **Evolução.** A ficha do paciente reúne avaliações, gráfico de evolução, alcances por direção, histórico de sessões e semanas de constância. O painel inicial mostra um resumo dos últimos 7 dias, sessões que podem ser retomadas e o feed de atividades.
 
-## 🔄 Fluxo Único
+## O que está implementado
 
-1. Paciente veste o hardware (real) no braço e abre a sessão do dia → 2. Executa os movimentos guiados (dados reais do hardware) → 3. Vê resultado imediato da sessão + evolução semanal → 4. Fisioterapeuta revisa o painel de evolução.
+Além do fluxo acima, o repositório já traz:
 
-## O que Ficou de Fora (Fora do Escopo) — Obrigatório
+- Login por e-mail e senha com cookie `httpOnly` válido por 8 h. O token fica no navegador; no banco é guardado apenas o hash. Cada fisioterapeuta vê somente os pacientes que cadastrou — acesso de outro usuário retorna 404, sem revelar que o registro existe.
+- Lista de pacientes com busca por nome e ficha individual com gráficos e opção de impressão.
+- Uma camada de dispositivo com duas fontes atrás da mesma interface: um gerador de demonstração, que funciona sem hardware, e a leitura via Web Serial quando o navegador a oferece. A escolha aparece na tela de preparação, para conexão e calibração.
+- Envio das repetições em lotes com número de sequência. Se a rede falhar, o lote é reenviado sem duplicar registros, e uma sessão interrompida pode ser retomada de onde estava.
+- Seed com duas contas de demonstração e pacientes com sessões distribuídas em datas relativas ao dia atual, incluindo casos de estado vazio, platô e sessão abortada.
+- 26 testes com Vitest sobre as regras de domínio e do dispositivo, além de CI que valida commits, executa os testes, o typecheck e o build.
 
-- Validação clínica formal / certificação médica do hardware (protótipo real em uso, sem certificação nesta etapa).
-- Diagnóstico automático ou prescrição de tratamento pelo sistema.
-- Suporte a outras partes do corpo (perna, ombro, mão fina) — só braço.
-- Gamificação completa, ranking social, multiplayer.
-- IA preditiva / prognóstico de recuperação.
-- Integração com prontuário eletrônico, SUS, convênios ou faturamento.
-- App mobile nativo com offline + notificações avançadas.
-- Painel gerencial completo para donos de hospitais (só visão agregada simples, se houver).
-- Certificação médica / LGPD completa para produção (só boas práticas básicas no protótipo).
+## Tecnologias
 
-## Integrantes e Professor
+O JoyForce é um monólito Next.js 15 (App Router) em TypeScript, com React 19 e Tailwind CSS 4. A API é feita com Route Handlers, os dados de entrada são validados com Zod e as senhas são hasheadas com bcryptjs. O banco é Postgres 16 acessado por Prisma 6: Docker Compose para uso local e Neon como opção em produção. Os testes usam Vitest.
 
-> Todos como colaboradores do repositório.
+A captura e a interpretação do sinal acontecem no navegador — é lá que rodam a calibração e a máquina de estados que conta as repetições. O servidor cuida de autenticação, validação, transições da sessão e persistência. Essa decisão arquitetural está registrada no [ADR 0001](./docs/adr/0001-arquitetura.md).
 
-- Integrantes:**Bárbara Vitória das Neves Cecim - barbaracecim
+## Rodando localmente
 
-- Professor: _a preencher (nome + username GitHub)_
+Requisitos: Node 22.12 ou superior (a CI usa Node 24), npm e Docker com Compose para subir o Postgres.
 
-Para adicionar colaboradores: GitHub → Settings → Collaborators and teams → Add people.
-
-## Governança e contribuição
-
-Versão oficial atual: `v0.1.0` (`package.json` `0.1.0`). Branches permanentes: `main` (produção), `staging` (integração) e `homologacao` (aceite). Registro completo em [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md).
-
-### Auditoria inicial (12/12/2026)
-
-- 13 commits: 8 em Conventional Commits e 5 fora do padrão (`Initial commit`, `Add files via upload`, `Update README.md`, `atualizacao do aplicativo web joyforce...`, `foto do circuito e um progresso na p3`).
-- Apenas `main` (`74ee35a`), desprotegida; nenhuma tag, nenhuma release e nenhum `.github/workflows`.
-- `AGENTS.md` afirmava "docs-only repo, no code, build, test, lint, or CI", contrariando o monólito Next.js + Prisma; `prisma/schema.prisma` citava ERS v0.1 apesar de existirem v1.0 e P3; um `.jpeg` ficou solto na raiz.
-- `npm run typecheck` e `npm run build` passavam localmente.
-- Não houve `reset --hard`, `push --force`, reescrita de histórico nem exclusão de branches. Nenhuma alteração existente foi descartada.
-
-### Ações aplicadas
-
-| Ação | Resultado |
-|---|---|
-| `staging` a partir de `main` | Publicada como `origin/staging`, com upstream configurado |
-| `homologacao` a partir de `staging` | Publicada como `origin/homologacao`, com upstream configurado |
-| `main` preservada | Continua como branch padrão (`origin/HEAD → origin/main`), sem reescrita |
-| Primeira versão oficial | Tag anotada `v0.1.0` em `74ee35a`, publicada; coerente com `package.json` |
-| CI | `.github/workflows/ci.yml`: valida commits, roda `npm ci`, `npm run test:coverage`, `npm run typecheck` e `npm run build` em PRs e pushes nas três branches permanentes, anexando o relatório de cobertura |
-| Release | `.github/workflows/release.yml`: exige que a tag esteja em `main`, gera notas e marca `-rc.*` como pré-release |
-| Padronização | `.github/scripts/check-commits.sh`, `.github/pull_request_template.md` e templates de issue |
-| Documentação | `docs/CONTRIBUTING.md`, `docs/RELEASING.md`, `docs/GOVERNANCA.md`; README atualizado; cabeçalho do Prisma corrigido para ERS v1.0/P3 |
-| Disciplina de branch | Mudanças em `chore/governance-setup` (`d570709`, `b34aa5f`) — nenhum commit direto em branch permanente |
-
-### Validações executadas
-
-- `npm run typecheck`, `npm run build`, `npm ci --dry-run`, `git diff --check` — todos OK.
-- `npm run test:coverage` — 26 testes aprovados; cobertura de 98,73% em declarações, 92,3% em desvios, 94,44% em funções e 98,66% em linhas (limites: 80/75/80/80).
-- Testes em `tests/` com Vitest: T-01/RF-05, cadastro/calibração/lote, constantes da ERS e prazo de conexão RF-02. CI executa testes, typecheck e build e anexa o relatório de cobertura.
-- YAML dos workflows parseado com PyYAML; `bash -n` no verificador de commits — OK.
-- Verificador aprovou títulos válidos e rejeitou `foto do circuito`; intervalo `main..HEAD` passou.
-- `git ls-remote --heads --tags origin` confirma as 4 branches e a tag anotada `v0.1.0` apontando para `74ee35a`.
-
-### Fluxo e pendências
-
-```text
-feature|fix|docs|refactor|chore/* → staging → homologacao → main
-hotfix/* (a partir de main) → main → sincroniza staging e homologacao
+```bash
+npm install
+cp .env.example .env
+docker compose up -d db
+npm run db:push
+npm run db:seed
+npm run dev
 ```
 
-Regras em [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) e SemVer em [`docs/RELEASING.md`](./docs/RELEASING.md).
+O `db:seed` apaga os dados atuais do banco antes de recriar a base de demonstração. Depois de rodá-lo, entre com `ana.ribeiro@joyforce.app` ou `bruno.souza@joyforce.app`; a senha das duas contas é `joyforce123`. As contas têm pacientes diferentes, o que permite conferir o isolamento entre elas.
 
-- **Release do GitHub:** a tag `v0.1.0` está publicada, mas as notas de release ficam pendentes até o workflow ser promovido a `main`.
-- **PRs de promoção:** `chore/governance-setup → staging → homologacao → main`; links em `docs/GOVERNANCA.md`.
-- **Dívida técnica:** `npm audit --omit=dev --audit-level=high` aponta vulnerabilidades em dependências de produção (principalmente Zod 3); corrigir exige atualização com breaking change.
-- **A decidir pela equipe/professor:** atualizar `AGENTS.md`, preencher integrantes e professor no README, mover o JPEG da raiz para `docs/` e migrar `prisma db push` para migrations versionadas.
+Se não quiser usar Docker, aponte `DATABASE_URL` no `.env` para um Postgres acessível. O cliente Prisma também aceita as variáveis geradas por integrações de Vercel e Supabase; o passo a passo para produção está em [`docs/DEPLOY-VERCEL.md`](./docs/DEPLOY-VERCEL.md).
 
-## Modelagem UML (P3)
+Antes de abrir uma PR, estes comandos reproduzem o que a CI executa:
 
-- Documento consolidado: [`docs/P3_Equipe01_Modelos.md`](./docs/P3_Equipe01_Modelos.md)
-- Diagramas (fontes `.mmd` e imagens `.png`/`.svg`): [`docs/modelos/`](./docs/modelos/)
-- Decisão arquitetural ADR 0001: [`docs/adr/0001-arquitetura.md`](./docs/adr/0001-arquitetura.md)
+```bash
+npm run typecheck
+npm test
+npm run test:coverage
+npm run build
+```
 
-## Limitações
+## Documentação
 
-Ver [`LIMITACOES.md`](./LIMITACOES.md).
+- **Requisitos:** a ERS v1.0 em [`docs/P2_Equipe01_ERS.docx`](./docs/P2_Equipe01_ERS.docx) é a referência de requisitos; o esqueleto v0.1 em [`docs/P2_JoyForce_ESQUELETO_HOJE_04-11_com_URL_261104_124621.pdf`](./docs/P2_JoyForce_ESQUELETO_HOJE_04-11_com_URL_261104_124621.pdf) registra a entrega de 04/11.
+- **Contrato e deploy:** [`docs/CONTRATO-API.md`](./docs/CONTRATO-API.md) descreve endpoints e regras da API; [`docs/DEPLOY-VERCEL.md`](./docs/DEPLOY-VERCEL.md) cobre banco e publicação.
+- **Modelagem:** [`docs/P3_Equipe01_Modelos.md`](./docs/P3_Equipe01_Modelos.md) consolida os modelos UML da P3, com fontes e imagens em [`docs/modelos/`](./docs/modelos/). O documento anterior está em [`docs/MODELAGEM-UML.md`](./docs/MODELAGEM-UML.md) e a decisão de arquitetura, em [`docs/adr/0001-arquitetura.md`](./docs/adr/0001-arquitetura.md).
+- **Processo:** [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) define branches, commits e fluxo de PR; [`docs/RELEASING.md`](./docs/RELEASING.md) define versionamento; [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md) registra a configuração do repositório.
+- **Registros:** [`LIMITACOES.md`](./LIMITACOES.md) reúne as ressalvas do projeto e [`IA.md`](./IA.md) registra, com data e motivo, cada contribuição feita com apoio de IA.
 
-## Uso de IA
+## Escopo e limitações
 
-Ver [`IA.md`](./IA.md).
+Ficam fora desta versão: validação clínica e certificação médica, diagnóstico ou prescrição automáticos, exercícios de outras partes do corpo, gamificação com ranking ou multiplayer, IA preditiva, integração com prontuário, SUS, convênios ou faturamento, aplicativo móvel nativo com offline, painel gerencial completo e LGPD para produção. Os valores de amplitude são unidades de deslocamento do dispositivo, não medida articular clínica.
+
+A leitura do aparelho real por Web Serial hoje cobre apenas a preparação da sessão. A tela de execução usa sempre o gerador de demonstração, embora o contrato da API preveja a opção de dispositivo real nela — documento e código divergem nesse ponto. O gerador existe para que o fluxo possa ser testado sem hardware, o que também se afasta da ideia original de usar somente dados reais.
+
+Algumas decisões seguem em aberto e não foram tomadas por conta própria. O canvas original descreve o hardware vestido no braço e o paciente como usuário principal, enquanto a ERS v1.0 descreve o dispositivo deslizado sobre a mesa e o fisioterapeuta como usuário principal; os modelos P3 seguem a ERS. Também não há resposta para as perguntas P-01 a P-03 da ERS, incluindo qual requisito corresponde ao Passo 3 da oficina. O cenário de ataque da Aula 14 foi substituído de forma declarada pela inspeção recebida da Equipe 5.
+
+Na parte de infraestrutura, o renderizador das imagens Mermaid não é dependência do projeto e o schema é aplicado com `db push` em vez de migrations versionadas. A release `v0.1.0` tem a tag publicada, mas ainda sem notas no GitHub, e há dívida técnica em dependências de produção (Zod 3). Os detalhes estão em [`LIMITACOES.md`](./LIMITACOES.md) e [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md).
+
+## Versão e uso de IA
+
+A versão atual é `0.1.0`, com a tag anotada `v0.1.0` publicada. As branches permanentes são `main`, `staging` e `homologacao`, e o fluxo de trabalho vai de `feature/*`, `fix/*` ou `docs/*` para `staging`, depois `homologacao` e, por fim, `main`. O histórico de uso de inteligência artificial do semestre fica em [`IA.md`](./IA.md), atualizado por acréscimo a cada contribuição com IA.
