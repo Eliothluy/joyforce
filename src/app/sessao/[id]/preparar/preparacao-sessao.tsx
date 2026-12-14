@@ -14,14 +14,21 @@ import {
   TIMEOUT_CONEXAO_MS,
 } from '@/lib/domain/constantes'
 import { calibrar, mensagemDeErro } from '@/lib/api-client'
-import { FakeDevice } from '@/lib/device/fake-device'
-import { DispositivoSerial, serialDisponivel } from '@/lib/device/dispositivo-serial'
 import { criarBarramento } from '@/lib/device/barramento'
+import {
+  criarDispositivo,
+  devolverFonte,
+  fonteInicial,
+  lembrarFonte,
+  serialDisponivel,
+  tomarFonte,
+} from '@/lib/device/fonte-da-sessao'
+import type { FonteSinal } from '@/lib/device/fonte-da-sessao'
 import type { Amostra, Dispositivo } from '@/lib/device/tipos'
 import type { ExercicioDTO } from '@/lib/domain/contratos'
 
 type EstadoConexao = 'desconectado' | 'conectando' | 'conectado' | 'falhou'
-type FaseCalibracao = 'aguardando' | 'coletando' | 'verificando' | 'aceita' | 'rejeitada'
+type FaseCalibracao = 'aguardando' | 'fixando' | 'coletando' | 'verificando' | 'aceita' | 'rejeitada'
 
 function Chip({ tom, children }: { tom: 'ok' | 'ativo' | 'parado' | 'erro'; children: string }) {
   const classes = {
@@ -35,6 +42,10 @@ function Chip({ tom, children }: { tom: 'ok' | 'ativo' | 'parado' | 'erro'; chil
       {children}
     </span>
   )
+}
+
+function calibracaoEmCurso(fase: FaseCalibracao): boolean {
+  return fase === 'fixando' || fase === 'coletando' || fase === 'verificando'
 }
 
 type PropriedadesPreparacao = {
@@ -60,8 +71,15 @@ export function PreparacaoSessao({
 
   const dispositivoRef = useRef<Dispositivo | null>(null)
   const cancelarRepassoRef = useRef<(() => void) | null>(null)
+  const cancelarPerdaRef = useRef<(() => void) | null>(null)
+  // Espelham o estado para a limpeza do efeito, que roda sem o render mais recente.
+  const fonteRef = useRef<FonteSinal>('demo')
+  const estadoConexaoRef = useRef<EstadoConexao>('desconectado')
+  const faseCalibracaoRef = useRef<FaseCalibracao>(calibracaoAceita ? 'aceita' : 'aguardando')
 
-  const [tipoDispositivo, definirTipoDispositivo] = useState<'demo' | 'serial'>('demo')
+  const [tipoDispositivo, definirTipoDispositivo] = useState<FonteSinal>('demo')
+  // Lido depois da montagem: o servidor não tem Web Serial e o HTML não pode divergir.
+  const [temWebSerial, definirTemWebSerial] = useState(false)
   const [estadoConexao, definirEstadoConexao] = useState<EstadoConexao>('desconectado')
   const [contagemConexao, definirContagemConexao] = useState(0)
   const [erroConexao, definirErroConexao] = useState<string | null>(null)
@@ -78,6 +96,16 @@ export function PreparacaoSessao({
   const cronCalibracaoRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const cronConexaoRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
+  const mudarEstadoConexao = useCallback((estado: EstadoConexao) => {
+    estadoConexaoRef.current = estado
+    definirEstadoConexao(estado)
+  }, [])
+
+  const mudarFaseCalibracao = useCallback((fase: FaseCalibracao) => {
+    faseCalibracaoRef.current = fase
+    definirFaseCalibracao(fase)
+  }, [])
+
   const limparCrons = useCallback(() => {
     if (cronCalibracaoRef.current !== null) {
       clearInterval(cronCalibracaoRef.current)
@@ -93,47 +121,86 @@ export function PreparacaoSessao({
     }
   }, [])
 
+  /** O cabo foi puxado ou a placa reiniciou: volta a "Desconectado" e cancela o que estava em curso. */
+  const aoPerderDispositivo = useCallback(
+    (motivo: string) => {
+      limparCrons()
+      mudarEstadoConexao('falhou')
+      definirErroConexao(motivo)
+      if (!calibracaoAceita) {
+        mudarFaseCalibracao('aguardando')
+        definirVariacaoAoVivo(null)
+        definirVariacaoMedida(null)
+      }
+    },
+    [calibracaoAceita, limparCrons, mudarEstadoConexao, mudarFaseCalibracao],
+  )
+
   const trocarDispositivo = useCallback(
-    (tipo: 'demo' | 'serial') => {
+    (tipo: FonteSinal, adotado?: Dispositivo) => {
       limparCrons()
       if (cancelarRepassoRef.current !== null) {
         cancelarRepassoRef.current()
         cancelarRepassoRef.current = null
       }
-      const anterior = dispositivoRef.current
-      if (anterior) void anterior.desconectar()
+      if (cancelarPerdaRef.current !== null) {
+        cancelarPerdaRef.current()
+        cancelarPerdaRef.current = null
+      }
+      // A fonte adotada já está aberta (veio da tela de execução); qualquer outra é fechada.
+      if (adotado === undefined) {
+        const anterior = dispositivoRef.current
+        if (anterior) void anterior.desconectar()
+      }
 
       const barramento = barramentoRef.current
       if (!barramento) return
-      const novo: Dispositivo = tipo === 'demo' ? new FakeDevice() : new DispositivoSerial()
+      const novo = adotado ?? criarDispositivo(tipo, exercicio.direcao)
       dispositivoRef.current = novo
+      fonteRef.current = tipo
       cancelarRepassoRef.current = novo.emAmostra((amostra) => barramento.emitir(amostra))
+      cancelarPerdaRef.current = novo.emPerdaDeConexao(aoPerderDispositivo)
+      lembrarFonte(sessaoId, tipo)
       definirTipoDispositivo(tipo)
-      definirEstadoConexao('desconectado')
+      mudarEstadoConexao(adotado ? 'conectado' : 'desconectado')
       definirErroConexao(null)
       definirContagemConexao(0)
       if (!calibracaoAceita) {
-        definirFaseCalibracao('aguardando')
+        mudarFaseCalibracao('aguardando')
         definirVariacaoAoVivo(null)
         definirVariacaoMedida(null)
       }
     },
-    [calibracaoAceita, limparCrons],
+    [aoPerderDispositivo, calibracaoAceita, exercicio.direcao, limparCrons, mudarEstadoConexao, mudarFaseCalibracao, sessaoId],
   )
 
   useEffect(() => {
-    trocarDispositivo('demo')
+    definirTemWebSerial(serialDisponivel())
+    // Se a execução devolveu o JoyForce desta sessão, ele é reaproveitado já conectado.
+    const guardada = tomarFonte(sessaoId)
+    trocarDispositivo(guardada?.fonte ?? fonteInicial(sessaoId), guardada?.dispositivo)
     return () => {
       limparCrons()
       if (cancelarRepassoRef.current !== null) {
         cancelarRepassoRef.current()
         cancelarRepassoRef.current = null
       }
+      if (cancelarPerdaRef.current !== null) {
+        cancelarPerdaRef.current()
+        cancelarPerdaRef.current = null
+      }
       const dispositivo = dispositivoRef.current
       dispositivoRef.current = null
-      if (dispositivo) void dispositivo.desconectar()
+      if (!dispositivo) return
+      // Com o JoyForce real conectado, a porta fica aberta para a próxima tela da
+      // sessão: fechá-la reinicia a placa e apaga a referência recém-calibrada.
+      if (fonteRef.current === 'real' && estadoConexaoRef.current === 'conectado') {
+        devolverFonte(sessaoId, 'real', dispositivo)
+      } else {
+        void dispositivo.desconectar()
+      }
     }
-  }, [trocarDispositivo, limparCrons])
+  }, [sessaoId, trocarDispositivo, limparCrons])
 
   const inscreverNoSinal = useCallback((aoReceber: (amostra: Amostra) => void) => {
     const barramento = barramentoRef.current
@@ -146,36 +213,53 @@ export function PreparacaoSessao({
   async function conectar() {
     const dispositivo = dispositivoRef.current
     if (!dispositivo || estadoConexao === 'conectando') return
-    definirEstadoConexao('conectando')
+    mudarEstadoConexao('conectando')
     definirErroConexao(null)
     const inicio = performance.now()
-    cronConexaoRef.current = setInterval(() => {
+    const cron = setInterval(() => {
       definirContagemConexao(performance.now() - inicio)
     }, 100)
+    cronConexaoRef.current = cron
     try {
       await dispositivo.conectar()
-      definirEstadoConexao('conectado')
+      if (dispositivoRef.current !== dispositivo) return // a fonte foi trocada enquanto conectava
+      mudarEstadoConexao('conectado')
     } catch (falha) {
-      definirEstadoConexao('falhou')
+      if (dispositivoRef.current !== dispositivo) return
+      mudarEstadoConexao('falhou')
       definirErroConexao(mensagemDeErro(falha))
     } finally {
-      if (cronConexaoRef.current !== null) {
-        clearInterval(cronConexaoRef.current)
-        cronConexaoRef.current = null
-      }
+      clearInterval(cron)
+      if (cronConexaoRef.current === cron) cronConexaoRef.current = null
     }
   }
 
   /* ---------------------------------------------------------- calibração */
 
-  function iniciarCalibracao() {
+  async function iniciarCalibracao() {
     const barramento = barramentoRef.current
-    if (!barramento || faseCalibracao === 'coletando' || faseCalibracao === 'verificando') return
+    const dispositivo = dispositivoRef.current
+    if (!barramento || !dispositivo || calibracaoEmCurso(faseCalibracaoRef.current)) return
+
     dadosCalibracaoRef.current = { minimo: Infinity, maximo: -Infinity, soma: 0, contador: 0 }
-    definirFaseCalibracao('coletando')
-    definirProgressoCalibracao(0)
     definirVariacaoAoVivo(null)
     definirVariacaoMedida(null)
+
+    // Antes da janela de repouso, a posição atual vira a referência do dispositivo
+    // (RF-03). No circuito real é o comando ZERO; a janela só começa depois do aviso.
+    mudarFaseCalibracao('fixando')
+    try {
+      await dispositivo.fixarReferencia()
+    } catch (falha) {
+      if (dispositivoRef.current !== dispositivo) return
+      mudarFaseCalibracao('aguardando')
+      definirErroConexao(mensagemDeErro(falha))
+      return
+    }
+    if (dispositivoRef.current !== dispositivo) return
+
+    mudarFaseCalibracao('coletando')
+    definirProgressoCalibracao(0)
 
     cancelarCalibracaoRef.current = barramento.inscrever((amostra) => {
       const dados = dadosCalibracaoRef.current
@@ -206,7 +290,7 @@ export function PreparacaoSessao({
     const maximo = Number.isFinite(dados.maximo) ? dados.maximo : 0
     const variacaoMax = Math.max(0, maximo - minimo)
     const referencia = dados.contador > 0 ? dados.soma / dados.contador : 0
-    definirFaseCalibracao('verificando')
+    mudarFaseCalibracao('verificando')
     definirVariacaoMedida(variacaoMax)
     try {
       const resultado = await calibrar(sessaoId, {
@@ -214,9 +298,9 @@ export function PreparacaoSessao({
         variacaoMax: Math.round(variacaoMax * 10) / 10,
         duracaoMs: Math.round(decorridoMs),
       })
-      definirFaseCalibracao(resultado.aceita ? 'aceita' : 'rejeitada')
+      mudarFaseCalibracao(resultado.aceita ? 'aceita' : 'rejeitada')
     } catch (falha) {
-      definirFaseCalibracao('rejeitada')
+      mudarFaseCalibracao('rejeitada')
       definirVariacaoMedida(null)
       definirErroConexao(mensagemDeErro(falha))
     }
@@ -226,6 +310,7 @@ export function PreparacaoSessao({
 
   const conectado = estadoConexao === 'conectado'
   const calibrada = faseCalibracao === 'aceita'
+  const emCurso = calibracaoEmCurso(faseCalibracao)
   const podeIniciarExercicio = conectado && calibrada
   const podeCalibrar = conectado && !calibrada
 
@@ -339,9 +424,14 @@ export function PreparacaoSessao({
           <Botao onClick={conectar} disabled={conectado} carregando={estadoConexao === 'conectando'}>
             {conectado ? 'Conectado' : 'Conectar dispositivo'}
           </Botao>
-          {estadoConexao === 'conectando' ? (
+          {estadoConexao === 'conectando' && tipoDispositivo === 'demo' ? (
             <span className="numero text-sm text-muted">
               {(contagemConexao / 1000).toFixed(1)} s de {TIMEOUT_CONEXAO_MS / 1000} s
+            </span>
+          ) : null}
+          {estadoConexao === 'conectando' && tipoDispositivo === 'real' ? (
+            <span className="text-sm text-muted">
+              Escolha a porta do JoyForce na janela que o navegador abriu.
             </span>
           ) : null}
         </div>
@@ -356,14 +446,14 @@ export function PreparacaoSessao({
           <p className="text-sm text-muted">
             Fonte do sinal:{' '}
             <span className="font-medium text-ink">
-              {tipoDispositivo === 'demo' ? 'dispositivo de demonstração' : 'porta serial'}
+              {tipoDispositivo === 'demo' ? 'dispositivo de demonstração' : 'JoyForce real (USB)'}
             </span>
             {tipoDispositivo === 'demo' ? ' (funciona sem hardware)' : ''}
           </p>
-          {serialDisponivel() ? (
+          {temWebSerial ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {tipoDispositivo === 'demo' ? (
-                <Botao variante="secundario" onClick={() => trocarDispositivo('serial')}>
+                <Botao variante="secundario" onClick={() => trocarDispositivo('real')}>
                   Usar dispositivo real
                 </Botao>
               ) : (
@@ -400,18 +490,22 @@ export function PreparacaoSessao({
                   ? 'Aguardando'
                   : faseCalibracao === 'verificando'
                     ? 'Verificando…'
-                    : 'Coletando…'}
+                    : faseCalibracao === 'fixando'
+                      ? 'Fixando referência…'
+                      : 'Coletando…'}
           </Chip>
         </div>
 
         <p role="status" aria-live="polite" className="mt-2 text-sm text-muted">
-          {faseCalibracao === 'coletando'
-            ? 'Mantenha o dispositivo em repouso — coletando a janela de 3 s.'
-            : faseCalibracao === 'aceita'
-              ? 'Referência aceita: a variação em repouso ficou dentro do limite.'
-              : faseCalibracao === 'rejeitada'
-                ? 'A variação em repouso passou do limite. Afaste interferências e tente de novo.'
-                : 'Durante a calibração, o dispositivo deve ficar parado sobre a mesa.'}
+          {faseCalibracao === 'fixando'
+            ? 'A posição em que o dispositivo está agora passa a ser a referência. Mantenha-o em repouso.'
+            : faseCalibracao === 'coletando'
+              ? 'Mantenha o dispositivo em repouso — coletando a janela de 3 s.'
+              : faseCalibracao === 'aceita'
+                ? 'Referência aceita: a variação em repouso ficou dentro do limite.'
+                : faseCalibracao === 'rejeitada'
+                  ? 'A variação em repouso passou do limite. Afaste interferências e tente de novo.'
+                  : 'Durante a calibração, o dispositivo deve ficar parado sobre a mesa.'}
         </p>
 
         {/* Medidor visual da janela de 3 s e da variação ao vivo vs limite de 50 unid. */}
@@ -470,12 +564,14 @@ export function PreparacaoSessao({
         ) : null}
 
         <div className="mt-4">
-          <Botao onClick={iniciarCalibracao} disabled={!podeCalibrar} carregando={faseCalibracao === 'verificando'}>
+          <Botao onClick={() => void iniciarCalibracao()} disabled={!podeCalibrar} carregando={emCurso}>
             {faseCalibracao === 'aceita'
               ? 'Calibração concluída'
               : faseCalibracao === 'rejeitada'
                 ? 'Tentar calibrar de novo'
-                : 'Iniciar calibração'}
+                : emCurso
+                  ? 'Calibrando…'
+                  : 'Iniciar calibração'}
           </Botao>
           {!conectado && !calibrada ? (
             <p className="mt-2 text-xs text-muted">Conecte o dispositivo para liberar a calibração.</p>

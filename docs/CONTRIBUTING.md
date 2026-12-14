@@ -67,7 +67,7 @@ npm run build
 git diff --check
 ```
 
-Os testes ficam em `tests/` e usam Vitest. A cobertura é apurada sobre os módulos puros de domínio e dispositivo (`maquina-repeticao.ts`, `tipos.ts`, `constantes.ts`, `contratos.ts`) com limites mínimos de 80% em linhas/funções/declarações e 75% em desvios. O workflow `.github/workflows/ci.yml` repete commits, testes, typecheck e build em toda PR e em todo push nas branches permanentes, e anexa o relatório de cobertura como artefato. Variáveis `DATABASE_URL` e `AUTH_SECRET` no CI são valores fictícios usados apenas por `prisma generate`.
+Os testes ficam em `tests/` e usam Vitest. A cobertura é apurada sobre os módulos de domínio e de dispositivo que não dependem de banco (`maquina-repeticao.ts`, `protocolo-joyforce.ts`, `dispositivo-joyforce.ts`, `fonte-da-sessao.ts`, `tipos.ts`, `constantes.ts`, `contratos.ts`) com limites mínimos de 80% em linhas/funções/declarações e 75% em desvios. O adaptador Web Serial é exercitado contra uma porta que imita o firmware, em `tests/apoio/porta-joyforce-simulada.ts`: se o protocolo do dispositivo mudar, essa porta precisa acompanhar. A pasta `hardware/` não entra no build nem nos imports do site, então uma mudança nela não exige teste aqui e o site não deve ler arquivos dela. O workflow `.github/workflows/ci.yml` repete commits, testes, typecheck e build em toda PR e em todo push nas branches permanentes, e anexa o relatório de cobertura como artefato. Variáveis `DATABASE_URL` e `AUTH_SECRET` no CI são valores fictícios usados apenas por `prisma generate`.
 
 ## 5. Checklist da PR
 

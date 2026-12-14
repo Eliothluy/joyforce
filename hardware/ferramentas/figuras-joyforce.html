@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JoyForce — Formar figuras</title>
+<style>
+  :root { --bg:#f4f1ea; --ink:#2a2620; --muted:#7a7266; --brand:#0f7b6c; --acai:#5b2a6e; --acai-soft:#efe4f3; --line:#ddd6c9; --ok:#0f7b6c; --warn:#b7791f; --bad:#c0392b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; }
+  header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 18px; background: #fff; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0 12px 0 0; }
+  button, select { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 8px 14px; cursor: pointer; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  label { font-size: 14px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  button.link { border: 0; background: none; padding: 4px; color: var(--muted); text-decoration: underline; font-size: 14px; }
+  .porta { font-size: 13px; color: var(--muted); }
+  .pill { margin-left: auto; border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 14px; background: #eee; color: #888; }
+  .pill.conectado { background: #e3f2ef; color: var(--ok); }
+  .pill.conectando, .pill.sem-dados { background: #fdf3e1; color: var(--warn); }
+  .pill.erro { background: #fbe9e7; color: var(--bad); }
+  .figs { display: flex; gap: 8px; padding: 12px 18px 0; flex-wrap: wrap; justify-content: center; }
+  .figs button { font-size: 18px; padding: 10px 18px; }
+  .figs button.ativa { background: var(--acai); color: #fff; border-color: var(--acai); }
+  .palco { flex: 1; display: flex; align-items: center; justify-content: center; gap: 24px; padding: 12px 18px 18px; min-height: 0; flex-wrap: wrap; }
+  .tela { position: relative; height: min(72vh, 92vw); aspect-ratio: 1; }
+  canvas { width: 100%; height: 100%; background: #fff; border-radius: 24px; box-shadow: 0 2px 10px rgba(0,0,0,.06); touch-action: none; display: block; }
+  .aviso { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; font-size: 22px; padding: 30px; pointer-events: none; }
+  .aviso b { font-size: 44px; color: var(--acai); }
+  .aviso small { font-size: 16px; color: var(--muted); }
+  aside { width: 260px; font-size: 15px; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+  .medidor { font-size: 40px; font-weight: 700; color: var(--acai); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .bar { height: 10px; background: var(--acai-soft); border-radius: 5px; overflow: hidden; margin: 6px 0 16px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--acai); transition: width .15s; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  td, th { padding: 5px 2px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .msg { color: var(--bad); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>JoyForce · Formar figuras</h1>
+  <button id="btnConectar" class="primary">Conectar JoyForce</button>
+  <button id="btnTodas" class="link" title="Use se a sua placa não aparecer na lista">Todas as portas</button>
+  <button id="btnSim">Simulador</button>
+  <button id="btnCalibrar" disabled>Calibrar</button>
+  <button id="btnOrientacao" disabled title="Use se inclinar para frente não sobe a bolinha (ex.: MPU montado em pé)">Ajustar orientação</button>
+  <label>Movimento
+    <select id="selAlcance">
+      <option value="250">pequeno (~11°)</option>
+      <option value="400">médio (~18°)</option>
+      <option value="600" selected>normal (~27°)</option>
+      <option value="850">grande (~38°)</option>
+    </select>
+  </label>
+  <label>Dificuldade
+    <select id="selTol">
+      <option value="0.18">fácil</option>
+      <option value="0.12" selected>médio</option>
+      <option value="0.07">difícil</option>
+    </select>
+  </label>
+  <span id="porta" class="porta"></span>
+  <span id="msg" class="msg"></span>
+  <span id="pill" class="pill">Desconectado</span>
+</header>
+
+<div class="figs" id="figs"></div>
+
+<div class="palco">
+  <div class="tela">
+    <canvas id="cv" width="900" height="900"></canvas>
+    <div class="aviso" id="aviso"></div>
+  </div>
+  <aside>
+    <h2>Figura atual</h2>
+    <div class="medidor" id="pctCob">0%</div>
+    <div style="color:var(--muted);font-size:13px">do contorno formado</div>
+    <div class="bar"><i id="barCob"></i></div>
+    <div>Precisão: <b id="pctPrec">—</b></div>
+    <div>Tempo: <b id="tempo">—</b></div>
+    <div style="margin-top:18px"><button id="btnRecomecar">Recomeçar figura</button></div>
+    <h2 style="margin-top:24px">Figuras completas</h2>
+    <table><thead><tr><th>Figura</th><th>Tempo</th><th>Precisão</th></tr></thead><tbody id="hist"></tbody></table>
+    <div style="margin-top:10px"><button id="btnCopiar" disabled>Copiar resultados</button></div>
+  </aside>
+</div>
+
+<script type="module">
+// ===== joyforce-serial.js =====
+/*
+  JoyForce — conexão do navegador com o dispositivo (módulo M2)
+  Compatível com o firmware 1.1.0 (ESP32 + MPU-6050, USB serial 115200).
+
+  Protocolo (ver cabeçalho do firmware):
+    navegador -> dispositivo:  HELLO | STOP | ZERO   (linhas terminadas em \n)
+    dispositivo -> navegador:  {"id":"JF-1A2B","fw":"1.1.0","fs":false,"amax":[45,45],"imu":true}
+                               {"t":12345,"x":-312,"y":874,"f":null,"c":"5A"}   (50 Hz)
+                               {"boot":...} {"status":...} {"ack":...} {"err":...} {"i2c":[...]}
+
+  Uso:
+    const jf = new JoyForceDevice();
+    jf.addEventListener('state',  e => console.log(e.detail.state));
+    jf.addEventListener('sample', e => console.log(e.detail.x, e.detail.y));
+    await jf.connect();          // precisa ser chamado num clique (gesto do usuário)
+    await jf.zero();             // calibração: posição atual = 0°
+
+  Funciona no Chrome e no Edge de computador, em https:// ou http://localhost.
+  Firefox e Safari não têm Web Serial: use o simulador (joyforce-sim.js).
+*/
+
+const BAUD_RATE = 115200;
+const AMOSTRAS_HZ = 50;
+
+/** Estados possíveis da conexão (story 2: indicador de "dispositivo conectado"). */
+const ESTADOS = Object.freeze({
+  DESCONECTADO: 'desconectado',
+  CONECTANDO: 'conectando',   // porta aberta, esperando resposta ao HELLO
+  CONECTADO: 'conectado',     // recebendo amostras válidas
+  SEM_DADOS: 'sem-dados',     // conectado, mas sem amostra há mais de 500 ms
+  PAUSADO: 'pausado',         // STOP enviado de propósito
+  ERRO: 'erro',               // sensor ausente, porta ocupada, etc.
+});
+
+// ---------------------------------------------------------------- protocolo
+
+/** Mesma soma de verificação do firmware: XOR dos bytes antes de "c":" */
+function checksumOk(line) {
+  const i = line.lastIndexOf('"c":"');
+  if (i < 0) return false;
+  let x = 0;
+  for (let k = 0; k < i; k++) x ^= line.charCodeAt(k);
+  const c = parseInt(line.substr(i + 5, 2), 16);
+  return !Number.isNaN(c) && x === c;
+}
+
+/**
+ * Interpreta uma linha recebida do dispositivo.
+ * Retorna { tipo, ... } onde tipo é:
+ *   'amostra' | 'hello' | 'boot' | 'status' | 'ack' | 'err' | 'info' | 'invalida'
+ */
+function parseLine(raw) {
+  const line = raw.replace(/\r$/, '').trim();
+  if (!line) return null;
+  if (line[0] !== '{') return { tipo: 'invalida', motivo: 'nao-json', linha: line };
+
+  let obj;
+  try {
+    obj = JSON.parse(line);
+  } catch {
+    return { tipo: 'invalida', motivo: 'json-quebrado', linha: line };
+  }
+
+  if ('t' in obj) {
+    if (!checksumOk(line)) return { tipo: 'invalida', motivo: 'checksum', linha: line };
+    if (!Number.isFinite(obj.x) || !Number.isFinite(obj.y)) {
+      return { tipo: 'invalida', motivo: 'campos', linha: line };
+    }
+    return { tipo: 'amostra', t: obj.t, x: obj.x, y: obj.y, f: obj.f ?? null };
+  }
+  if ('id' in obj && 'fw' in obj) {
+    return {
+      tipo: 'hello',
+      id: obj.id,
+      fw: obj.fw,
+      temSensorForca: !!obj.fs,
+      amax: Array.isArray(obj.amax) ? obj.amax : [45, 45],
+      imu: obj.imu !== false,
+      ori: Array.isArray(obj.ori) ? obj.ori : null,   // firmware ≥ 1.2.0 guarda a orientação
+    };
+  }
+  if ('boot' in obj) return { tipo: 'boot', ...obj };
+  if ('status' in obj) return { tipo: 'status', ...obj };
+  if ('ack' in obj) return { tipo: 'ack', ack: obj.ack, ori: obj.ori ?? null };
+  if ('err' in obj) return { tipo: 'err', err: obj.err };
+  return { tipo: 'info', ...obj };
+}
+
+/** Junta pedaços de texto vindos da serial e devolve linhas completas. */
+class LineSplitter {
+  constructor() { this.buf = ''; }
+  push(chunk) {
+    this.buf += chunk;
+    const parts = this.buf.split('\n');
+    this.buf = parts.pop();
+    if (this.buf.length > 4096) this.buf = ''; // lixo sem \n: descarta
+    return parts;
+  }
+}
+
+// ---------------------------------------------------------------- escolha da porta
+
+/** Conversores USB-serial usados nas placas ESP32 (usbVendorId). */
+const CHIPS_ESP32 = [
+  { usbVendorId: 0x10c4, nome: 'CP210x (Silicon Labs)' },
+  { usbVendorId: 0x1a86, nome: 'CH340/CH9102 (WCH)' },
+  { usbVendorId: 0x0403, nome: 'FTDI' },
+  { usbVendorId: 0x303a, nome: 'USB nativo Espressif' },
+];
+
+/**
+ * Abre a lista de portas do navegador. Sempre mostra a lista (nunca reaproveita
+ * em silêncio uma porta escolhida antes, que pode ser a errada).
+ * @param {object} [o]
+ * @param {boolean} [o.todas=false] false = só conversores comuns de ESP32; true = todas as portas
+ */
+async function escolherPorta({ todas = false } = {}) {
+  if (typeof navigator === 'undefined' || !('serial' in navigator)) {
+    throw new Error('Este navegador não tem Web Serial. Use Chrome ou Edge no computador.');
+  }
+  const filters = todas ? [] : CHIPS_ESP32.map(({ usbVendorId }) => ({ usbVendorId }));
+  try {
+    return await navigator.serial.requestPort({ filters });
+  } catch (err) {
+    if (err?.name === 'NotFoundError' && !todas) {
+      throw Object.assign(new Error('Nenhuma porta de ESP32 escolhida. Se a sua placa não apareceu na lista, clique em "Todas as portas".'), { name: 'NotFoundError', podeMostrarTodas: true });
+    }
+    throw err;
+  }
+}
+
+/** Texto curto para mostrar qual porta está em uso. */
+function descreverPorta(port) {
+  const info = port?.getInfo?.() ?? {};
+  if (info.usbVendorId === 0xffff) return 'simulador';
+  const chip = CHIPS_ESP32.find((c) => c.usbVendorId === info.usbVendorId);
+  if (chip) return chip.nome;
+  if (info.usbVendorId) return `USB ${info.usbVendorId.toString(16).padStart(4, '0')}:${(info.usbProductId ?? 0).toString(16).padStart(4, '0')}`;
+  return 'porta sem USB (Bluetooth ou interna — provavelmente não é o ESP32)';
+}
+
+// ---------------------------------------------------------------- dispositivo
+
+/**
+ * Orientação = como os eixos que chegam do firmware viram "frente" e "lado".
+ * Mesma ordem do firmware: primeiro troca x<->y, depois inverte o sinal.
+ * Equivale a SWAP_XY / SIGN_X / SIGN_Y no firmware.
+ */
+const ORIENTACAO_PADRAO = Object.freeze({ trocarXY: false, inverterX: false, inverterY: false });
+
+function aplicarOrientacao(x, y, o = ORIENTACAO_PADRAO) {
+  let ox = o.trocarXY ? y : x;
+  let oy = o.trocarXY ? x : y;
+  if (o.inverterX) ox = -ox;
+  if (o.inverterY) oy = -oy;
+  return [ox, oy];
+}
+
+/** [s, x, y] do firmware -> { trocarXY, inverterX, inverterY } */
+function oriParaObjeto(ori) {
+  return { trocarXY: ori?.[0] === 1, inverterX: ori?.[1] === -1, inverterY: ori?.[2] === -1 };
+}
+
+function chaveOrientacao(id) { return `joyforce.orientacao.${id}`; }
+function lerOrientacaoSalva(id) {
+  try { const v = JSON.parse(localStorage.getItem(chaveOrientacao(id))); return v && typeof v === 'object' ? { ...ORIENTACAO_PADRAO, ...v } : null; }
+  catch { return null; }
+}
+
+const HELLO_REPETIR_MS = 1000;
+const HELLO_TIMEOUT_MS = 10000;  // cobre um reinício forçado do ESP32 + ~2 s de boot
+const RESET_SE_MUDO_MS = 3500;   // sem resposta até aqui: reinicia o ESP32 pelo RTS (uma vez)
+const SEM_DADOS_MS = 500;
+const ACK_TIMEOUT_MS = 1500;
+const PERIODO_MS = 1000 / AMOSTRAS_HZ;
+
+class JoyForceDevice extends EventTarget {
+  constructor() {
+    super();
+    this.port = null;
+    this.estado = ESTADOS.DESCONECTADO;
+    this.info = null;            // resposta do HELLO: {id, fw, amax, imu, temSensorForca}
+    this.orientacao = ORIENTACAO_PADRAO;  // ajuste de eixos feito no navegador (por dispositivo)
+    this.ultimaAmostra = null;
+    this.stats = this._statsVazias();
+    this._bytes = 0;
+    this._textoSolto = '';
+    this._reader = null;
+    this._splitter = new LineSplitter();
+    this._ackEspera = new Map();  // 'ZERO' -> [resolve...]
+    this._watchdog = null;
+    this._onUsbDisconnect = (e) => { if (!this.port || e.target === this.port) this._perdeuPorta(); };
+  }
+
+  static suportado() {
+    return typeof navigator !== 'undefined' && 'serial' in navigator;
+  }
+
+  _statsVazias() {
+    return { recebidas: 0, perdidas: 0, errosChecksum: 0, taxaHz: 0, _janela: [] };
+  }
+
+  _setEstado(estado, detalhe = {}) {
+    if (this.estado === estado && !detalhe.mensagem) return;
+    this.estado = estado;
+    this.dispatchEvent(new CustomEvent('state', { detail: { state: estado, ...detalhe } }));
+  }
+
+  _emit(nome, detail) {
+    this.dispatchEvent(new CustomEvent(nome, { detail }));
+  }
+
+  /**
+   * Abre a porta e faz o handshake.
+   * @param {object} [opts]
+   * @param {SerialPort} [opts.port] porta já escolhida (ou um simulador com a mesma interface)
+   *   Para trocar de porta: const p = await escolherPorta(); await jf.connect({ port: p });
+   *   (chame escolherPorta() logo no clique: o navegador exige o gesto do usuário)
+   */
+  async connect({ port } = {}) {
+    if (this.port) await this.disconnect();
+    this._setEstado(ESTADOS.CONECTANDO);
+    try {
+      if (!port) {
+        if (!JoyForceDevice.suportado()) {
+          throw new Error('Este navegador não tem Web Serial. Use Chrome ou Edge no computador.');
+        }
+        port = await escolherPorta();
+      }
+      this.port = port;
+      this._bytes = 0;
+      this._textoSolto = '';
+      this._splitter = new LineSplitter();
+      await port.open({ baudRate: BAUD_RATE, bufferSize: 8192 });
+      // Deixa EN e IO0 do ESP32 soltos (modo normal). Em placas com auto-reset isso pode
+      // reiniciar a placa uma vez, o que é tratado pelo handshake (linha "boot").
+      if (port.setSignals) await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
+      if (JoyForceDevice.suportado()) navigator.serial.addEventListener('disconnect', this._onUsbDisconnect);
+      this.stats = this._statsVazias();
+      this._loopLeitura();
+      await this._handshake();
+      this._iniciarWatchdog();
+      return this.info;
+    } catch (err) {
+      const msg = traduzErro(err);
+      await this._fecharPorta();
+      this._setEstado(ESTADOS.ERRO, { mensagem: msg });
+      throw new Error(msg);
+    }
+  }
+
+  async _handshake() {
+    return new Promise((resolve, reject) => {
+      let timer = null, prazo = null, resetTimer = null;
+      const limpar = () => {
+        clearInterval(timer);
+        clearTimeout(prazo);
+        clearTimeout(resetTimer);
+        this.removeEventListener('hello', onHello);
+        this.removeEventListener('boot', onBoot);
+      };
+      const onHello = (e) => {
+        limpar();
+        if (!e.detail.imu) reject(new Error('O JoyForce respondeu, mas o sensor MPU-6050 não foi encontrado. Confira os fios SDA/SCL e a alimentação.'));
+        else resolve(e.detail);
+      };
+      // Abrir a porta costuma reiniciar o ESP32: quando o boot aparece, manda HELLO de novo.
+      const onBoot = () => { this.send('HELLO').catch(() => {}); };
+      this.addEventListener('hello', onHello);
+      this.addEventListener('boot', onBoot);
+      const tentar = () => { this.send('HELLO').catch(() => {}); };
+      // ESP32 mudo (por ex. preso no modo de gravação depois de reconectar): reinicia uma vez.
+      resetTimer = setTimeout(async () => {
+        if (!this.port?.setSignals) return;
+        this._emit('log', { linha: '[sem resposta: reiniciando o ESP32 pelo cabo USB]' });
+        try {
+          await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
+          await esperar(120);
+          await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        } catch { /* porta sem controle de sinais */ }
+      }, RESET_SE_MUDO_MS);
+      prazo = setTimeout(() => {
+        limpar();
+        reject(new Error(this._motivoSemResposta()));
+      }, HELLO_TIMEOUT_MS);
+      tentar();
+      timer = setInterval(tentar, HELLO_REPETIR_MS);
+    });
+  }
+
+  _motivoSemResposta() {
+    if (/waiting for download|DOWNLOAD/i.test(this._textoSolto)) {
+      return 'O ESP32 ficou no modo de gravação. Aperte o botão EN (ou RST) da placa e clique em Conectar de novo.';
+    }
+    if (this._bytes === 0) {
+      return 'Nenhum dado chegou por esta porta. Se for a porta do ESP32: feche outras abas ou o Arduino IDE que estejam usando o JoyForce, aperte o botão EN (RST) da placa e conecte de novo. Se não for, escolha outra porta.';
+    }
+    return 'Esta porta respondeu, mas não como um JoyForce. Confira se o firmware JoyForce está gravado nesta placa ou escolha outra porta.';
+  }
+
+  async _loopLeitura() {
+    const decoder = new TextDecoder();
+    const port = this.port;                      // cada laço pertence a uma porta só
+    while (this.port === port && port.readable) {
+      this._reader = port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await this._reader.read();
+          if (done) break;
+          this._bytes += value.length;
+          const texto = decoder.decode(value, { stream: true });
+          for (const linha of this._splitter.push(texto)) this._processarLinha(linha);
+        }
+      } catch (err) {
+        // erro de leitura (cabo puxado, buffer estourado): sai do laço se a porta sumiu
+        this._emit('log', { linha: `[erro de leitura] ${err.message}` });
+      } finally {
+        try { this._reader.releaseLock(); } catch { /* já liberado */ }
+        this._reader = null;
+      }
+      if (this._fechando) break;
+    }
+  }
+
+  _processarLinha(linha) {
+    const msg = parseLine(linha);
+    if (!msg) return;
+    if (msg.tipo === 'invalida' && msg.motivo === 'nao-json') this._textoSolto = (this._textoSolto + '\n' + msg.linha).slice(-600);
+    if (msg.tipo !== 'amostra') this._emit('log', { linha: linha.trim(), msg });
+
+    switch (msg.tipo) {
+      case 'amostra': return this._processarAmostra(msg);
+      case 'hello':
+        this.info = msg;
+        // Firmware 1.2.0+ aplica a orientação gravada nele; o navegador não corrige de novo.
+        this.orientacao = msg.ori ? ORIENTACAO_PADRAO : (lerOrientacaoSalva(msg.id) ?? ORIENTACAO_PADRAO);
+        this._emit('hello', msg);
+        return;
+      case 'boot':
+        this.info = null;
+        this._emit('boot', msg);
+        if (msg.imu === false) this._setEstado(ESTADOS.ERRO, { mensagem: 'Sensor MPU-6050 não encontrado no boot.' });
+        return;
+      case 'ack': {
+        if (msg.ack === 'ORI' && msg.ori && this.info) this.info = { ...this.info, ori: msg.ori };
+        const lista = this._ackEspera.get(msg.ack) || [];
+        this._ackEspera.delete(msg.ack);
+        lista.forEach((r) => r(msg));
+        return;
+      }
+      case 'err':
+        this._emit('device-error', msg);
+        return;
+      case 'invalida':
+        if (msg.motivo === 'checksum') this.stats.errosChecksum++;
+        return;
+      default:
+        return;
+    }
+  }
+
+  _processarAmostra(a) {
+    const agora = performance.now();
+    const ant = this.ultimaAmostra;
+    if (ant && a.t > ant.t) {
+      const faltando = Math.round((a.t - ant.t) / PERIODO_MS) - 1;
+      if (faltando > 0 && faltando < 500) this.stats.perdidas += faltando;
+    }
+    this.stats.recebidas++;
+    const j = this.stats._janela;
+    j.push(agora);
+    while (j.length && agora - j[0] > 1000) j.shift();
+    this.stats.taxaHz = j.length;
+
+    const [x, y] = aplicarOrientacao(a.x, a.y, this.orientacao);
+    const amostra = { t: a.t, x, y, f: a.f, bruto: { x: a.x, y: a.y }, recebidaEm: agora };
+    this.ultimaAmostra = amostra;
+    if (this.estado === ESTADOS.CONECTANDO || this.estado === ESTADOS.SEM_DADOS) this._setEstado(ESTADOS.CONECTADO);
+    this._emit('sample', amostra);
+  }
+
+  _iniciarWatchdog() {
+    clearInterval(this._watchdog);
+    this._watchdog = setInterval(() => {
+      if (!this.port || this.estado === ESTADOS.PAUSADO) return;
+      const ult = this.ultimaAmostra?.recebidaEm ?? 0;
+      if (performance.now() - ult > SEM_DADOS_MS) {
+        this.stats.taxaHz = 0;
+        if (this.estado === ESTADOS.CONECTADO) this._setEstado(ESTADOS.SEM_DADOS);
+      }
+    }, 200);
+  }
+
+  async send(cmd) {
+    if (!this.port?.writable) throw new Error('Porta fechada');
+    const writer = this.port.writable.getWriter();
+    try {
+      await writer.write(new TextEncoder().encode(cmd + '\n'));
+    } finally {
+      writer.releaseLock();
+    }
+  }
+
+  _esperarAck(nome) {
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error(`Sem resposta ao comando ${nome}`)), ACK_TIMEOUT_MS);
+      const lista = this._ackEspera.get(nome) || [];
+      lista.push((msg) => { clearTimeout(t); resolve(msg); });
+      this._ackEspera.set(nome, lista);
+    });
+  }
+
+  /** Usa a posição atual como 0° nos dois eixos (story 5). */
+  async zero() {
+    const ack = this._esperarAck('ZERO');
+    await this.send('ZERO');
+    await ack;
+    this.ultimaAmostra = null;
+  }
+
+  /** Para o envio de amostras (fim de sessão). */
+  async pausar() {
+    const ack = this._esperarAck('STOP');
+    await this.send('STOP');
+    await ack;
+    this._setEstado(ESTADOS.PAUSADO);
+  }
+
+  /** Volta a enviar amostras depois de pausar. */
+  async retomar() {
+    this.ultimaAmostra = null;
+    this._setEstado(ESTADOS.CONECTANDO);
+    await this._handshake();
+  }
+
+  /**
+   * Reinicia o ESP32 pelo sinal RTS (placas DevKit com circuito de auto-reset).
+   * Refaz a calibração do giroscópio, que no firmware só acontece no boot.
+   * O dispositivo precisa estar PARADO durante ~2 s depois disso.
+   */
+  async reiniciarDispositivo() {
+    if (!this.port?.setSignals) throw new Error('Esta porta não permite reiniciar pelo navegador');
+    this._setEstado(ESTADOS.CONECTANDO);
+    await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
+    await esperar(120);
+    await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    this.ultimaAmostra = null;
+    await this._handshake();
+  }
+
+  async disconnect() {
+    clearInterval(this._watchdog);
+    if (this.port && this.estado !== ESTADOS.ERRO) {
+      try { await this.send('STOP'); } catch { /* porta pode já ter caído */ }
+    }
+    await this._fecharPorta();
+    this.info = null;
+    this.ultimaAmostra = null;
+    this._setEstado(ESTADOS.DESCONECTADO);
+  }
+
+  async _fecharPorta() {
+    if (JoyForceDevice.suportado()) navigator.serial.removeEventListener('disconnect', this._onUsbDisconnect);
+    const port = this.port;
+    if (!port) return;
+    this._fechando = true;
+    try { await this._reader?.cancel(); } catch { /* ignorado */ }
+    await esperar(20);
+    try { await port.close(); } catch { /* ignorado */ }
+    this.port = null;
+    this._fechando = false;
+  }
+
+  _perdeuPorta() {
+    clearInterval(this._watchdog);
+    this.port = null;
+    this.info = null;
+    this._setEstado(ESTADOS.DESCONECTADO, { mensagem: 'Cabo USB desconectado.' });
+  }
+
+  /**
+   * Define como os eixos do firmware viram frente/lado e salva para este dispositivo
+   * (localStorage, chave joyforce.orientacao.<id>). Vale a partir da próxima amostra.
+   */
+  /** true se o firmware (1.2.0+) guarda a orientação na memória do ESP32. */
+  get guardaOrientacaoNoDispositivo() { return Array.isArray(this.info?.ori); }
+
+  /**
+   * Grava a orientação no ESP32 (comando ORI). Vale em qualquer computador e navegador.
+   * Só funciona com firmware 1.2.0+; use guardaOrientacaoNoDispositivo para saber.
+   */
+  async gravarOrientacao(o) {
+    if (!this.guardaOrientacaoNoDispositivo) throw new Error('Este firmware não grava a orientação (atualize para 1.2.0).');
+    const c = { ...ORIENTACAO_PADRAO, ...o };
+    const ack = this._esperarAck('ORI');
+    await this.send(`ORI ${c.trocarXY ? 1 : 0} ${c.inverterX ? -1 : 1} ${c.inverterY ? -1 : 1}`);
+    const r = await ack;
+    this.orientacao = ORIENTACAO_PADRAO;
+    this._emit('orientacao', c);
+    return r.ori;
+  }
+
+  setOrientacao(o, { salvar = true } = {}) {
+    this.orientacao = { ...ORIENTACAO_PADRAO, ...o };
+    if (salvar && this.info?.id) {
+      try { localStorage.setItem(chaveOrientacao(this.info.id), JSON.stringify(this.orientacao)); } catch { /* sem armazenamento */ }
+    }
+    this._emit('orientacao', this.orientacao);
+  }
+
+  /** Converte unidades (−1000…+1000) para graus usando o amax informado no HELLO. */
+  paraGraus(valor, eixo = 'x') {
+    const amax = this.info?.amax ?? [45, 45];
+    return (valor / 1000) * (eixo === 'x' ? amax[0] : amax[1]);
+  }
+}
+
+function esperar(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function traduzErro(err) {
+  const m = String(err?.message || err);
+  if (err?.podeMostrarTodas) return m;
+  if (err?.name === 'NotFoundError' || /No port selected/i.test(m)) return 'Nenhuma porta foi escolhida.';
+  if (err?.name === 'InvalidStateError' || /already open/i.test(m)) return 'A porta já está aberta (feche o Monitor Serial do Arduino IDE).';
+  if (err?.name === 'NetworkError' || /Failed to open/i.test(m)) return 'Não foi possível abrir a porta. Feche o Monitor Serial do Arduino IDE e tente de novo.';
+  return m;
+}
+
+// ===== joyforce-sim.js =====
+/*
+  JoyForce — simulador do dispositivo
+  Imita o firmware 1.1.0 linha por linha (mesmo JSON, mesmo checksum, 50 Hz),
+  com a mesma interface de uma SerialPort do Web Serial. Serve para:
+    - desenvolver e testar o site sem o circuito (e no Firefox/Safari);
+    - testes automáticos (node --test).
+
+  Uso:
+    const sim = new SimulatedPort();
+    await jf.connect({ port: sim });
+    sim.setAlvo(0, 800);                 // "empurra" para frente (unidades −1000…+1000)
+    sim.setMovimento(t => ({ x: 0, y: 600 * Math.sin(t / 800) }));  // ou um roteiro
+*/
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function xorChecksum(str) {
+  let x = 0;
+  for (let i = 0; i < str.length; i++) x ^= str.charCodeAt(i);
+  return x;
+}
+
+/** Monta uma linha de amostra exatamente como o sendSample() do firmware. */
+function linhaAmostra(t, x, y) {
+  const body = `{"t":${t},"x":${x},"y":${y},"f":null,`;
+  const c = xorChecksum(body).toString(16).toUpperCase().padStart(2, '0');
+  return `${body}"c":"${c}"}`;
+}
+
+const clamp = (v) => Math.max(-1000, Math.min(1000, Math.round(v)));
+
+class SimulatedPort {
+  /**
+   * @param {object} [o]
+   * @param {string} [o.id]
+   * @param {number[]} [o.offset]    inclinação da mesa/montagem antes do ZERO (unidades)
+   * @param {number} [o.ruido]       amplitude do ruído (unidades)
+   * @param {number} [o.suavizacao]  0…1, quão rápido a posição segue o alvo a cada amostra
+   * @param {number} [o.taxaErroChecksum] fração de linhas corrompidas (teste)
+   * @param {number} [o.taxaPerda]   fração de amostras que "somem" (teste)
+   * @param {boolean} [o.semSensor]  simula MPU-6050 desconectado
+   * @param {number} [o.atrasoBootMs]
+   */
+  constructor(o = {}) {
+    this.id = o.id ?? 'JF-SIM1';
+    this.offset = o.offset ?? [37, -22];
+    this.ruido = o.ruido ?? 4;
+    this.suavizacao = o.suavizacao ?? 0.25;
+    this.taxaErroChecksum = o.taxaErroChecksum ?? 0;
+    this.taxaPerda = o.taxaPerda ?? 0;
+    this.semSensor = !!o.semSensor;
+    this.atrasoBootMs = o.atrasoBootMs ?? 300;
+    // como o sensor está montado: raw = troca(inverte(físico)), mesma convenção do firmware
+    this.montagem = { trocarXY: false, inverterX: false, inverterY: false, ...(o.montagem ?? {}) };
+    this.fw = o.fw ?? '1.2.0';                 // '1.1.0' simula o firmware antigo (sem ORI)
+    this.ori = [0, 1, 1];                      // orientação gravada no "ESP32" (firmware 1.2.0)
+    this.mudo = !!o.mudo;                      // simula ESP32 preso no modo de gravação
+
+    this.readable = null;
+    this.writable = null;
+    this._ctrl = null;
+    this._timers = [];
+    this._streaming = false;
+    this._t0 = 0;
+    this._pos = [this.offset[0], this.offset[1]];
+    this._alvo = [0, 0];
+    this._zero = [0, 0];
+    this._movimento = null;
+    this._cmd = '';
+  }
+
+  getInfo() { return { usbVendorId: 0xffff, usbProductId: 0x0001 }; }
+
+  /** Posição desejada em unidades relativas ao repouso (0,0 = parado na mesa). */
+  setAlvo(x, y) { this._movimento = null; this._alvo = [x, y]; }
+
+  /** Roteiro de movimento: fn(ms desde o HELLO) -> {x, y}. null para parar. */
+  setMovimento(fn) { this._movimento = fn; }
+
+  async open() {
+    if (this.readable) throw Object.assign(new Error('The port is already open.'), { name: 'InvalidStateError' });
+    this._t0 = Date.now();
+    this.readable = new ReadableStream({
+      start: (c) => { this._ctrl = c; },
+      cancel: () => { this._ctrl = null; },
+    });
+    this.writable = new WritableStream({
+      write: (chunk) => this._receber(dec.decode(chunk)),
+    });
+    this._agendarBoot();
+  }
+
+  async close() {
+    this._timers.forEach(clearInterval);
+    this._timers = [];
+    this._streaming = false;
+    try { this._ctrl?.close(); } catch { /* já fechado */ }
+    this._ctrl = null;
+    this.readable = null;
+    this.writable = null;
+  }
+
+  async setSignals({ requestToSend } = {}) {
+    const antes = this._rts ?? false;
+    this._rts = !!requestToSend;
+    if (!antes && !requestToSend) return;     // nada mudou no pino EN
+    if (requestToSend) {                      // reset do ESP32 (sai do modo de gravação)
+      this._streaming = false;
+      this._pronto = false;
+      this.mudo = false;
+      this._timers.forEach(clearInterval);
+      this._timers = [];
+    } else {
+      this._agendarBoot();
+    }
+  }
+
+  _millis() { return Date.now() - this._t0; }
+
+  _enviar(linha) {
+    try { this._ctrl?.enqueue(enc.encode(linha + '\n')); } catch { /* stream fechado */ }
+  }
+
+  _agendarBoot() {
+    const imu = !this.semSensor;
+    const boot = setTimeout(() => {
+      this._zero = [this.offset[0], this.offset[1]];   // firmware usa a posição do boot como 0°
+      this._pronto = true;
+      if (this.mudo) { this._enviar('rst:0x1 (POWERON_RESET),boot:0x3 (DOWNLOAD_BOOT(UART0/UART1/SDIO_REI_REO_V2))'); this._enviar('waiting for download'); return; }
+      this._enviar(`{"boot":"JoyForce","fw":"${this.fw}","imu":${imu},"addr":"0x68","who":"0x68","montagem":"simulador"}`);
+      if (!imu) this._enviar('{"err":"MPU-6050 nao respondeu. Confira SDA=21, SCL=22, VCC=3V3, GND e a solda dos pinos"}');
+    }, this.atrasoBootMs);
+    const status = setInterval(() => {
+      if (!this._streaming) this._enviar(`{"status":"aguardando HELLO","imu":${imu}}`);
+    }, 2000);
+    this._timers.push(boot, status);
+  }
+
+  _receber(texto) {
+    if (!this._pronto || this.mudo) return;               // ESP32 ainda reiniciando: ignora o que chega
+    for (const ch of texto) {
+      if (ch === '\n' || ch === '\r') {
+        const cmd = this._cmd.trim().toUpperCase();
+        this._cmd = '';
+        if (cmd) this._comando(cmd);
+      } else {
+        this._cmd += ch;
+      }
+    }
+  }
+
+  _comando(cmd) {
+    if (cmd === 'HELLO') {
+      const ori = this.fw >= '1.2.0' ? `,"ori":[${this.ori.join(',')}]` : '';
+      this._enviar(`{"id":"${this.id}","fw":"${this.fw}","fs":false,"amax":[45,45],"imu":${!this.semSensor}${ori}}`);
+      if (this.semSensor) { this._enviar('{"err":"sem sensor: amostras nao serao enviadas"}'); return; }
+      if (!this._streaming) {
+        this._streaming = true;
+        this._tHello = Date.now();
+        this._tAmostra = this._millis();       // relógio regular de 20 ms, como o firmware
+        this._timers.push(setInterval(() => this._amostra(), 20));
+      }
+    } else if (cmd === 'STOP') {
+      this._streaming = false;
+      this._timers.forEach(clearInterval);
+      this._timers = [];
+      this._enviar('{"ack":"STOP"}');
+      this._timers.push(setInterval(() => { if (!this._streaming) this._enviar('{"status":"aguardando HELLO","imu":true}'); }, 2000));
+    } else if (this.fw >= '1.2.0' && /^ORI( |$)/.test(cmd)) {
+      const a = cmd.slice(3).trim().split(/\s+/).filter(Boolean).map(Number);
+      if (a.length === 3 && [0, 1].includes(a[0]) && [1, -1].includes(a[1]) && [1, -1].includes(a[2])) this.ori = a;
+      else if (a.length) { this._enviar('{"err":"use ORI s x y (s = 0 ou 1; x, y = 1 ou -1)"}'); return; }
+      this._enviar(`{"ack":"ORI","ori":[${this.ori.join(',')}]}`);
+    } else if (cmd === 'ZERO') {
+      this._zero = [this._pos[0], this._pos[1]];
+      this._enviar('{"ack":"ZERO"}');
+    } else {
+      this._enviar(`{"err":"comando desconhecido: ${cmd}"}`);
+    }
+  }
+
+  _amostra() {
+    if (!this._streaming) return;
+    let alvo = this._alvo;
+    if (this._movimento) {
+      const m = this._movimento(Date.now() - this._tHello);
+      alvo = [m.x, m.y];
+    }
+    // alvo é relativo ao repouso; o sensor "vê" alvo + inclinação da montagem
+    for (let i = 0; i < 2; i++) {
+      const destino = alvo[i] + this.offset[i];
+      this._pos[i] += (destino - this._pos[i]) * this.suavizacao;
+    }
+    this._tAmostra += 20;
+    if (Math.random() < this.taxaPerda) return;
+    const r = () => (Math.random() * 2 - 1) * this.ruido;
+    let px = this._pos[0] - this._zero[0], py = this._pos[1] - this._zero[1];
+    const m = this.montagem;
+    if (m.inverterX) px = -px;
+    if (m.inverterY) py = -py;
+    if (m.trocarXY) [px, py] = [py, px];
+    if (this.fw >= '1.2.0') {                  // orientação gravada no firmware: troca, depois sinal
+      if (this.ori[0]) [px, py] = [py, px];
+      px *= this.ori[1]; py *= this.ori[2];
+    }
+    const x = clamp(px + r());
+    const y = clamp(py + r());
+    let linha = linhaAmostra(this._tAmostra, x, y);
+    if (Math.random() < this.taxaErroChecksum) linha = linha.replace(/"x":-?\d/, '"x":9');
+    this._enviar(linha);
+  }
+}
+
+// ===== joyforce-metrics.js =====
+/*
+  JoyForce — regras de medição no navegador (stories 3, 4 e 5)
+  Funções puras: recebem amostras {t, x, y} (t em ms do dispositivo, x/y em −1000…+1000)
+  e não dependem da conexão. Podem rodar no navegador ou no servidor (M6).
+
+  Convenção de eixos (firmware, RF18):  x = desvio lateral,  y = flexão-extensão.
+  Mapeamento padrão para as 4 direções do backlog:
+    frente = +y   trás = −y   direita = +x   esquerda = −x
+  Se no protótipo alguma direção sair trocada, ajuste com criarMapa({ inverterX, inverterY, trocarXY })
+  — ou corrija SIGN_X / SIGN_Y / SWAP_XY no firmware.
+*/
+
+const DIRECOES = ['frente', 'tras', 'esquerda', 'direita'];
+const ROTULOS = { frente: 'Frente', tras: 'Trás', esquerda: 'Esquerda', direita: 'Direita' };
+
+function criarMapa({ inverterX = false, inverterY = false, trocarXY = false } = {}) {
+  return (s) => {
+    let x = trocarXY ? s.y : s.x;
+    let y = trocarXY ? s.x : s.y;
+    if (inverterX) x = -x;
+    if (inverterY) y = -y;
+    return { x, y };
+  };
+}
+const MAPA_PADRAO = criarMapa();
+
+/** Quanto a amostra avança em cada direção (sempre ≥ 0). */
+function componentes(s, mapa = MAPA_PADRAO) {
+  const { x, y } = mapa(s);
+  return {
+    frente: Math.max(0, y),
+    tras: Math.max(0, -y),
+    direita: Math.max(0, x),
+    esquerda: Math.max(0, -x),
+  };
+}
+
+function unidadesParaGraus(u, amax = 45) {
+  return Math.round(((u / 1000) * amax) * 10) / 10;
+}
+
+// ------------------------------------------------------------------ story 5
+/**
+ * Verifica se o dispositivo ficou parado por `duracaoMs` antes de mandar ZERO.
+ * feed(amostra) -> { parado, progresso (0…1), variacao }
+ */
+class DetectorRepouso {
+  constructor({ duracaoMs = 2000, tolerancia = 20 } = {}) {
+    this.duracaoMs = duracaoMs;   // tempo parado exigido
+    this.tolerancia = tolerancia; // variação máxima (unidades) — 20 ≈ 0,9° com amax 45°
+    this.reset();
+  }
+  reset() { this.janela = []; this.inicio = null; }
+  feed(s) {
+    this.janela.push(s);
+    if (this.janela.length > 500) this.janela.shift();
+    // mantém só o trecho estável mais recente
+    const xs = this.janela.map((a) => a.x), ys = this.janela.map((a) => a.y);
+    const variacao = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    if (variacao > this.tolerancia) {
+      this.janela = [s];
+      this.inicio = s.t;
+    }
+    if (this.inicio === null) this.inicio = s.t;
+    const tempo = s.t - this.inicio;
+    const progresso = Math.min(1, tempo / this.duracaoMs);
+    return { parado: progresso >= 1, progresso, variacao: variacao > this.tolerancia ? 0 : variacao };
+  }
+}
+
+// ------------------------------------------------------------------ story 3
+/**
+ * Avaliação inicial (linha de base): alcance máximo em cada uma das 4 direções.
+ * Fluxo guiado: iniciarDirecao('frente') -> feed(amostras...) -> encerrarDirecao() -> próxima.
+ */
+class AvaliacaoInicial {
+  constructor({ amax = [45, 45], mapa = MAPA_PADRAO, mao = null } = {}) {
+    this.amax = amax;
+    this.mapa = mapa;
+    this.mao = mao;              // 'direita' | 'esquerda' (story 12, opcional)
+    this.maximos = Object.fromEntries(DIRECOES.map((d) => [d, 0]));
+    this.atual = null;
+    this.inicioEm = new Date();
+  }
+  iniciarDirecao(dir) {
+    if (!DIRECOES.includes(dir)) throw new Error(`Direção inválida: ${dir}`);
+    this.atual = dir;
+    this.maximos[dir] = 0;
+  }
+  /** Retorna o máximo atual da direção em andamento (para mostrar ao vivo). */
+  feed(s) {
+    if (!this.atual) return 0;
+    const v = componentes(s, this.mapa)[this.atual];
+    if (v > this.maximos[this.atual]) this.maximos[this.atual] = v;
+    return this.maximos[this.atual];
+  }
+  encerrarDirecao() { const d = this.atual; this.atual = null; return this.maximos[d]; }
+
+  /** Objeto pronto para salvar no banco. */
+  resultado() {
+    const amaxDe = (d) => (d === 'frente' || d === 'tras' ? this.amax[1] : this.amax[0]);
+    return {
+      tipo: 'avaliacao_inicial',
+      data: this.inicioEm.toISOString(),
+      mao: this.mao,
+      amax: this.amax,
+      alcance: Object.fromEntries(DIRECOES.map((d) => [d, {
+        unidades: this.maximos[d],
+        graus: unidadesParaGraus(this.maximos[d], amaxDe(d)),
+        percentual: Math.round(this.maximos[d] / 10),     // % do curso total (1000)
+      }])),
+    };
+  }
+}
+
+// ------------------------------------------------------------------ story 4
+/**
+ * Conta movimentos completos: sair do repouso, passar do alvo numa direção, voltar ao repouso.
+ * Usa o relógio do dispositivo (t), então atrasos do navegador não afetam a duração.
+ *
+ * Opções:
+ *   alvo        unidades que a direção dominante precisa atingir (número ou {frente:…, tras:…})
+ *   repouso     abaixo disto (módulo do vetor) considera "de volta ao centro"
+ *   histerese   margem acima do repouso para considerar que saiu dele (evita contar tremor)
+ *   duracaoMinMs / duracaoMaxMs  movimentos fora disso viram tentativa inválida
+ *   direcao     se definida, só conta essa direção (ex.: exercício só para frente)
+ */
+class ContadorRepeticoes {
+  constructor({
+    alvo = 400, repouso = 100, histerese = 40,
+    duracaoMinMs = 300, duracaoMaxMs = 15000,
+    direcao = null, mapa = MAPA_PADRAO, amax = [45, 45],
+  } = {}) {
+    Object.assign(this, { alvo, repouso, histerese, duracaoMinMs, duracaoMaxMs, direcao, mapa, amax });
+    this.reset();
+  }
+  reset() {
+    this.estado = 'repouso';
+    this.validas = 0;
+    this.porDirecao = Object.fromEntries(DIRECOES.map((d) => [d, 0]));
+    this.tentativas = [];   // histórico de todos os movimentos (válidos ou não)
+    this._mov = null;
+  }
+  alvoDe(dir) { return typeof this.alvo === 'number' ? this.alvo : (this.alvo[dir] ?? Infinity); }
+
+  /** Retorna o movimento recém-terminado (ou null). */
+  feed(s) {
+    const p = this.mapa(s);
+    const modulo = Math.hypot(p.x, p.y);
+    const comp = componentes(s, this.mapa);
+
+    if (this.estado === 'repouso') {
+      if (modulo > this.repouso + this.histerese) {
+        this.estado = 'movimento';
+        this._mov = { inicio: s.t, picos: { ...comp } };
+      }
+      return null;
+    }
+
+    for (const d of DIRECOES) if (comp[d] > this._mov.picos[d]) this._mov.picos[d] = comp[d];
+    if (modulo >= this.repouso) return null;
+
+    // voltou ao repouso: fecha o movimento
+    this.estado = 'repouso';
+    const { inicio, picos } = this._mov;
+    this._mov = null;
+    const dominante = DIRECOES.reduce((a, b) => (picos[b] > picos[a] ? b : a));
+    const pico = picos[dominante];
+    const duracaoMs = s.t - inicio;
+    let motivo = null;
+    if (this.direcao && dominante !== this.direcao) motivo = 'direcao-errada';
+    else if (pico < this.alvoDe(dominante)) motivo = 'nao-atingiu-alvo';
+    else if (duracaoMs < this.duracaoMinMs) motivo = 'rapido-demais';
+    else if (duracaoMs > this.duracaoMaxMs) motivo = 'lento-demais';
+
+    const amax = dominante === 'frente' || dominante === 'tras' ? this.amax[1] : this.amax[0];
+    const mov = {
+      n: this.tentativas.length + 1,
+      valida: motivo === null,
+      motivo,
+      direcao: dominante,
+      pico,
+      picoGraus: unidadesParaGraus(pico, amax),
+      duracaoMs,
+      tFim: s.t,
+    };
+    if (mov.valida) { this.validas++; this.porDirecao[dominante]++; }
+    this.tentativas.push(mov);
+    return mov;
+  }
+
+  resumo() {
+    return {
+      repeticoes: this.validas,
+      porDirecao: { ...this.porDirecao },
+      tentativas: this.tentativas.length,
+      invalidas: this.tentativas.length - this.validas,
+    };
+  }
+}
+
+/** Sugere o alvo de repetição a partir da avaliação inicial (story 13 usa isso depois). */
+function alvoPelaLinhaDeBase(resultadoAvaliacao, fracao = 0.6, minimo = 150) {
+  return Object.fromEntries(DIRECOES.map((d) => [
+    d, Math.max(minimo, Math.round(resultadoAvaliacao.alcance[d].unidades * fracao)),
+  ]));
+}
+
+// ------------------------------------------------------------------ orientação
+/**
+ * Assistente para descobrir a orientação do sensor (MPU em pé, deitado, virado...).
+ * Usa as amostras BRUTAS (s.bruto), já com o dispositivo calibrado (ZERO).
+ * Passos: 'frente' (inclinar e segurar) -> 'centro' -> 'direita' (inclinar e segurar) -> 'pronto'.
+ * feed(amostra) -> { passo, progresso, resultado?, erro? }
+ */
+class AssistenteOrientacao {
+  constructor({ minimo = 200, seguraMs = 700, tolerancia = 60, centro = 90 } = {}) {
+    Object.assign(this, { minimo, seguraMs, tolerancia, centro });
+    this.passo = 'frente';
+    this.frente = null; this.direita = null;
+    this.resultado = null; this.erro = null;
+    this._janela = [];
+  }
+  _segurou(s) {
+    const { x, y } = s.bruto ?? s;
+    if (Math.hypot(x, y) < this.minimo) { this._janela = []; return { progresso: 0 }; }
+    this._janela.push({ t: s.t, x, y });
+    const j = this._janela;
+    const varia = Math.max(Math.max(...j.map((a) => a.x)) - Math.min(...j.map((a) => a.x)), Math.max(...j.map((a) => a.y)) - Math.min(...j.map((a) => a.y)));
+    if (varia > this.tolerancia) { this._janela = [j[j.length - 1]]; return { progresso: 0 }; }
+    const prog = Math.min(1, (s.t - j[0].t) / this.seguraMs);
+    if (prog < 1) return { progresso: prog };
+    const media = [j.reduce((a, b) => a + b.x, 0) / j.length, j.reduce((a, b) => a + b.y, 0) / j.length];
+    this._janela = [];
+    return { progresso: 1, media };
+  }
+  feed(s) {
+    if (this.passo === 'pronto') return this._estado(1);
+    if (this.passo === 'centro') {
+      const { x, y } = s.bruto ?? s;
+      if (Math.hypot(x, y) < this.centro) this.passo = 'direita';
+      return this._estado(0);
+    }
+    const r = this._segurou(s);
+    if (!r.media) return this._estado(r.progresso);
+    if (this.passo === 'frente') { this.frente = r.media; this.passo = 'centro'; return this._estado(0); }
+    this.direita = r.media;
+    this.passo = 'pronto';
+    try { this.resultado = deduzirOrientacao(this.frente, this.direita); }
+    catch (e) { this.erro = e.message; }
+    return this._estado(1);
+  }
+  _estado(progresso) { return { passo: this.passo, progresso, resultado: this.resultado, erro: this.erro }; }
+}
+
+/** A partir das leituras brutas inclinando para frente e para a direita. */
+function deduzirOrientacao([fx, fy], [rx, ry]) {
+  const trocarXY = Math.abs(fx) > Math.abs(fy);       // "frente" apareceu no eixo x bruto
+  const frente = trocarXY ? fx : fy;
+  const lado = trocarXY ? ry : rx;
+  const ladoOutro = trocarXY ? rx : ry;
+  if (Math.abs(lado) < Math.abs(ladoOutro)) {
+    throw new Error('Frente e direita mexeram o mesmo eixo. Refaça inclinando só para a frente e depois só para a direita.');
+  }
+  return { trocarXY, inverterX: lado < 0, inverterY: frente < 0 };
+}
+
+/** Texto com os valores equivalentes para fixar no firmware (se quiserem). */
+function orientacaoParaFirmware(o) {
+  return `SWAP_XY = ${o.trocarXY ? 'true' : 'false'}; SIGN_X = ${o.inverterX ? -1 : 1}; SIGN_Y = ${o.inverterY ? -1 : 1};`;
+}
+
+// ===== joyforce-figuras.js =====
+/*
+  JoyForce — jogo de formar figuras (lógica pura, sem tela)
+  O paciente leva o cursor por cima do contorno; cada um dos 48 pontos de controle
+  acende quando o cursor passa perto. A figura termina quando todos acendem.
+
+  Coordenadas normalizadas: centro (0,0) = repouso, ±1 = borda da tela, +y = frente.
+  Para converter uma amostra: cursor = [x / alcance, y / alcance], com alcance em
+  unidades (ex.: 600 ≈ 27° com amax 45°), limitado a −1…+1.
+
+  Métricas por figura (Tracado.resumo()):
+    tempoS    do primeiro ponto aceso até o último
+    precisao  % das amostras dentro da faixa do contorno (story 10: precisão)
+*/
+
+// Coordenadas normalizadas: centro (0,0), +y = para cima (= inclinar para frente).
+function poligono(pts) { return [...pts, pts[0]]; }
+const FIGURAS = {
+  'Círculo':   () => Array.from({ length: 121 }, (_, i) => { const a = (i / 120) * 2 * Math.PI + Math.PI / 2; return [0.7 * Math.cos(a), 0.7 * Math.sin(a)]; }),
+  'Quadrado':  () => poligono([[-0.6, 0.6], [0.6, 0.6], [0.6, -0.6], [-0.6, -0.6]]),
+  'Triângulo': () => poligono([[0, 0.75], [0.72, -0.55], [-0.72, -0.55]]),
+  'Estrela':   () => poligono(Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.32 : 0.78; return [r * Math.cos(a), r * Math.sin(a)]; })),
+  'Coração':   () => Array.from({ length: 121 }, (_, i) => { const t = (i / 120) * 2 * Math.PI; return [0.78 * Math.pow(Math.sin(t), 3), 0.05 + 0.78 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17]; }),
+};
+
+/** Distribui pontos a cada `passo` ao longo do contorno. */
+function densificar(pts, passo = 0.01) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / passo));
+    for (let k = 0; k < n; k++) out.push([x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n]);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+class Tracado {
+  constructor(nome, tolerancia) {
+    this.nome = nome;
+    this.tol = tolerancia;
+    this.contorno = densificar(FIGURAS[nome]());
+    const nCheck = 48;
+    const passo = this.contorno.length / nCheck;
+    this.checks = Array.from({ length: nCheck }, (_, i) => ({ p: this.contorno[Math.floor(i * passo)], ok: false }));
+    this.rastro = [];
+    this.amostras = 0; this.dentro = 0;
+    this.inicio = null; this.fim = null;
+  }
+  distancia(x, y) {
+    let m = Infinity;
+    for (const [cx, cy] of this.contorno) { const d = (cx - x) ** 2 + (cy - y) ** 2; if (d < m) m = d; }
+    return Math.sqrt(m);
+  }
+  /** Atualiza com a posição do cursor (normalizada). Retorna true quando a figura fica completa. */
+  feed(x, y, agora) {
+    if (this.fim) return false;
+    let novo = false;
+    for (const c of this.checks) {
+      if (!c.ok && Math.hypot(c.p[0] - x, c.p[1] - y) < this.tol) { c.ok = true; novo = true; }
+    }
+    if (novo && this.inicio === null) this.inicio = agora;
+    if (this.inicio !== null) {
+      this.rastro.push([x, y]);
+      if (this.rastro.length > 4000) this.rastro.shift();
+      this.amostras++;
+      if (this.distancia(x, y) < this.tol) this.dentro++;
+    }
+    if (this.cobertura() >= 1) { this.fim = agora; return true; }
+    return false;
+  }
+  cobertura() { return this.checks.filter((c) => c.ok).length / this.checks.length; }
+  precisao() { return this.amostras ? this.dentro / this.amostras : null; }
+  tempoS(agora) { return this.inicio === null ? 0 : ((this.fim ?? agora) - this.inicio) / 1000; }
+
+  /** Objeto pronto para salvar ao completar a figura. */
+  resumo(extra = {}) {
+    return {
+      tipo: 'figura',
+      figura: this.nome,
+      completa: this.fim !== null,
+      cobertura: Math.round(this.cobertura() * 100),
+      precisao: this.precisao() === null ? null : Math.round(this.precisao() * 100),
+      tempoS: Math.round(this.tempoS() * 10) / 10,
+      tolerancia: this.tol,
+      ...extra,
+    };
+  }
+}
+
+
+
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- estado
+const jf = new JoyForceDevice();
+let sim = null, detector = null, calibrado = false, assistente = null, pausaAte = 0;
+const emAjuste = () => assistente !== null || performance.now() < pausaAte;
+let figuraNome = 'Círculo', tracado = null;
+let cursor = null;         // posição normalizada suavizada
+const historico = [];
+
+function novaFigura(nome = figuraNome) {
+  figuraNome = nome;
+  tracado = new Tracado(nome, Number($('selTol').value));
+  document.querySelectorAll('#figs button').forEach((b) => b.classList.toggle('ativa', b.dataset.nome === nome));
+  atualizarPainel();
+  avisoPadrao();
+}
+
+$('figs').innerHTML = Object.keys(FIGURAS).map((n) => `<button data-nome="${n}">${n}</button>`).join('');
+$('figs').onclick = (e) => { const n = e.target.dataset?.nome; if (n) novaFigura(n); };
+$('selTol').onchange = () => novaFigura();
+$('btnRecomecar').onclick = () => novaFigura();
+
+// ---------------------------------------------------------------- conexão
+const ROTULO = { desconectado: 'Desconectado', conectando: 'Conectando…', conectado: 'Conectado', 'sem-dados': 'Sem dados', pausado: 'Pausado', erro: 'Erro' };
+if (!JoyForceDevice.suportado()) { $('btnConectar').disabled = true; $('msg').textContent = 'Use Chrome ou Edge no computador (ou o simulador).'; }
+jf.addEventListener('state', (e) => {
+  const s = e.detail.state;
+  $('pill').className = `pill ${s}`; $('pill').textContent = ROTULO[s] ?? s;
+  if (e.detail.mensagem) $('msg').textContent = e.detail.mensagem;
+  const livre = s === ESTADOS.DESCONECTADO || s === ESTADOS.ERRO;
+  $('btnConectar').disabled = s === ESTADOS.CONECTANDO || !JoyForceDevice.suportado();
+  $('btnTodas').disabled = $('btnConectar').disabled;
+  $('btnConectar').textContent = livre ? 'Conectar JoyForce' : 'Trocar porta';
+  $('porta').textContent = jf.port ? `Porta: ${descreverPorta(jf.port)}` : '';
+  $('btnSim').disabled = !livre;
+  $('btnCalibrar').disabled = s !== ESTADOS.CONECTADO;
+  $('btnOrientacao').disabled = s !== ESTADOS.CONECTADO;
+  if (livre) { calibrado = false; cursor = null; }
+  avisoPadrao();
+});
+jf.addEventListener('boot', () => { calibrado = false; avisoPadrao(); });
+async function conectar(port) {
+  $('msg').textContent = '';
+  try { await jf.connect({ port }); avisoPadrao(); }
+  catch (err) { $('msg').textContent = err.message; }
+}
+// escolherPorta() vem primeiro, ainda dentro do clique (exigência do navegador)
+async function conectarReal(todas) {
+  $('msg').textContent = '';
+  let port;
+  try { port = await escolherPorta({ todas }); }
+  catch (err) { $('msg').textContent = err.podeMostrarTodas ? err.message : 'Nenhuma porta foi escolhida.'; return; }
+  sim = null;
+  conectar(port);
+}
+$('btnConectar').onclick = () => conectarReal(false);
+$('btnTodas').onclick = () => conectarReal(true);
+$('btnSim').onclick = () => { sim = new SimulatedPort(); conectar(sim); };
+
+let oriAnterior = null;
+$('btnOrientacao').onclick = async () => {
+  if (!calibrado) { $('msg').textContent = 'Calibre primeiro (JoyForce parado na mesa) e depois ajuste a orientação.'; return; }
+  $('msg').textContent = '';
+  if (jf.guardaOrientacaoNoDispositivo) {
+    // mede com os eixos "de fábrica": zera a orientação gravada antes de começar
+    oriAnterior = oriParaObjeto(jf.info.ori);
+    try { await jf.gravarOrientacao({}); } catch (err) { $('msg').textContent = err.message; return; }
+  }
+  assistente = new AssistenteOrientacao();
+};
+const PASSOS = {
+  frente: '<b>Para FRENTE ↑</b>Incline o JoyForce para a frente e segure',
+  centro: '<b>Volte ao centro</b>Deixe o JoyForce reto de novo',
+  direita: '<b>Para a DIREITA →</b>Incline o JoyForce para a direita e segure',
+};
+function passoOrientacao(s) {
+  const r = assistente.feed(s);
+  if (r.passo !== 'pronto') {
+    aviso(`${PASSOS[r.passo]}<small>${r.progresso > 0 ? `${Math.round(r.progresso * 100)}%` : '&nbsp;'}</small>`);
+    return;
+  }
+  assistente = null;
+  terminarOrientacao(r);
+}
+async function terminarOrientacao(r) {
+  if (r.erro) {
+    if (oriAnterior) await jf.gravarOrientacao(oriAnterior).catch(() => {});   // devolve a que estava
+    aviso(`<b>Não deu certo</b>${r.erro}`);
+    return;
+  }
+  let onde;
+  if (jf.guardaOrientacaoNoDispositivo) {
+    try {
+      await jf.gravarOrientacao(r.resultado);
+      onde = `Gravado no próprio JoyForce (${jf.info?.id ?? ''}): vale em qualquer computador, navegador e no site.`;
+    } catch (err) { aviso(`<b>Não deu certo</b>${err.message}`); return; }
+  } else {
+    jf.setOrientacao(r.resultado);
+    onde = `Salvo só neste navegador. Para gravar no JoyForce, use o firmware 1.2.0.<br>(ou fixe no firmware 1.1.0: ${orientacaoParaFirmware(r.resultado)})`;
+  }
+  cursor = null;
+  pausaAte = performance.now() + 4000;
+  aviso(`<b>Orientação ajustada!</b>Agora frente sobe a bolinha e direita vai para a direita<small>${onde}</small>`);
+  setTimeout(() => novaFigura(), 4000);
+}
+
+$('btnCalibrar').onclick = () => {
+  detector = new DetectorRepouso({ duracaoMs: 1500, tolerancia: 20 });
+  detector.pedidoEm = performance.now();
+  aviso('<b>Parado…</b>Deixe o JoyForce em repouso sobre a mesa');
+};
+
+jf.addEventListener('sample', async (e) => {
+  const s = e.detail;
+  if (detector) {
+    const r = detector.feed(s);
+    aviso(`<b>${Math.round(r.progresso * 100)}%</b>Deixe o JoyForce em repouso sobre a mesa`);
+    if (r.parado) {
+      detector = null;
+      try { await jf.zero(); calibrado = true; cursor = null; novaFigura(); }
+      catch (err) { $('msg').textContent = err.message; }
+    } else if (performance.now() - detector.pedidoEm > 20000) {
+      detector = null; aviso('<b>Não ficou parado</b>Apoie na mesa e clique em Calibrar de novo');
+    }
+    return;
+  }
+  if (!calibrado) return;
+  if (assistente) return passoOrientacao(s);
+  if (performance.now() < pausaAte) return;
+  const alcance = Number($('selAlcance').value);
+  const alvo = [limitar(s.x / alcance), limitar(s.y / alcance)];
+  cursor = cursor ? [cursor[0] + (alvo[0] - cursor[0]) * 0.5, cursor[1] + (alvo[1] - cursor[1]) * 0.5] : alvo;
+  if (tracado.feed(cursor[0], cursor[1], performance.now())) concluir();
+});
+const limitar = (v) => Math.max(-1, Math.min(1, v));
+
+function concluir() {
+  const r = { figura: tracado.nome, tempoS: Math.round(tracado.tempoS() * 10) / 10, precisao: Math.round(tracado.precisao() * 100),
+    movimentoUnidades: Number($('selAlcance').value), tolerancia: tracado.tol, data: new Date().toISOString() };
+  historico.unshift(r);
+  $('hist').innerHTML = historico.map((h) => `<tr><td>${h.figura}</td><td>${h.tempoS} s</td><td>${h.precisao}%</td></tr>`).join('');
+  $('btnCopiar').disabled = false;
+  festa();
+  aviso(`<b>Muito bem!</b>${r.figura} completo em ${r.tempoS} s · precisão ${r.precisao}%<small>Volte ao centro e escolha a próxima figura</small>`);
+}
+$('btnCopiar').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(historico, null, 2)); $('btnCopiar').textContent = 'Copiado!'; } catch { /* sem permissão */ } };
+
+// ---------------------------------------------------------------- avisos e painel
+function aviso(html) { $('aviso').innerHTML = html; }
+function avisoPadrao() {
+  if (!jf.port) return aviso('<b>Olá!</b>Clique em <i>Conectar JoyForce</i><small>ou em Simulador para testar sem o circuito</small>');
+  if (jf.estado !== ESTADOS.CONECTADO) return aviso('<b>Conectando…</b><small>deixe o JoyForce parado<br>se passar de 8 s, a porta provavelmente é a errada</small>');
+  if (!calibrado) return aviso('<b>Quase lá</b>Com o JoyForce parado na mesa, clique em <i>Calibrar</i>');
+  if (tracado && !tracado.fim && tracado.inicio === null) return aviso(sim ? '<small>Simulador: arraste o mouse sobre a figura</small>' : '');
+  if (tracado && !tracado.fim) aviso('');
+}
+function atualizarPainel() {
+  if (!tracado) return;
+  const cob = Math.round(tracado.cobertura() * 100);
+  $('pctCob').textContent = `${cob}%`; $('barCob').style.width = `${cob}%`;
+  const p = tracado.precisao(); $('pctPrec').textContent = p === null ? '—' : `${Math.round(p * 100)}%`;
+  $('tempo').textContent = tracado.inicio === null ? '—' : `${tracado.tempoS(performance.now()).toFixed(1)} s`;
+  if (!emAjuste() && tracado.inicio !== null && !tracado.fim && $('aviso').innerHTML) aviso('');
+}
+
+// ---------------------------------------------------------------- som
+let audio;
+function nota(freq, quando, dur = 0.18) {
+  audio ??= new AudioContext();
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'triangle'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.12, audio.currentTime + quando);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + quando + dur);
+  o.connect(g).connect(audio.destination); o.start(audio.currentTime + quando); o.stop(audio.currentTime + quando + dur);
+}
+function festa() { try { [523, 659, 784, 1047].forEach((f, i) => nota(f, i * 0.12)); } catch { /* sem áudio */ } confetes = 60; }
+
+// ---------------------------------------------------------------- desenho
+const cv = $('cv'), ctx = cv.getContext('2d');
+const W = cv.width, C = W / 2, R = W * 0.46;
+const P = ([x, y]) => [C + x * R, C - y * R];
+let confetes = 0, ultimoPainel = 0;
+function desenhar(t) {
+  ctx.clearRect(0, 0, W, W);
+  const ajuste = emAjuste();
+  if (tracado && !ajuste) {
+    // contorno a formar
+    ctx.lineWidth = tracado.tol * R * 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#f1ecf4';
+    ctx.beginPath(); tracado.contorno.forEach((p, i) => (i ? ctx.lineTo(...P(p)) : ctx.moveTo(...P(p)))); ctx.stroke();
+    ctx.lineWidth = 4; ctx.setLineDash([14, 12]); ctx.strokeStyle = '#c9b8d1';
+    ctx.beginPath(); tracado.contorno.forEach((p, i) => (i ? ctx.lineTo(...P(p)) : ctx.moveTo(...P(p)))); ctx.stroke();
+    ctx.setLineDash([]);
+    // pontos já formados (a figura "aparece" conforme o paciente passa)
+    for (const c of tracado.checks) {
+      const [x, y] = P(c.p);
+      ctx.beginPath(); ctx.arc(x, y, c.ok ? 13 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = c.ok ? '#5b2a6e' : '#d9cde0'; ctx.fill();
+    }
+    // traço do paciente
+    if (tracado.rastro.length > 1) {
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(15,123,108,.55)';
+      ctx.beginPath(); tracado.rastro.forEach((p, i) => (i ? ctx.lineTo(...P(p)) : ctx.moveTo(...P(p)))); ctx.stroke();
+    }
+    if (tracado.fim) {
+      ctx.lineWidth = 12; ctx.strokeStyle = '#5b2a6e';
+      ctx.beginPath(); tracado.contorno.forEach((p, i) => (i ? ctx.lineTo(...P(p)) : ctx.moveTo(...P(p)))); ctx.stroke();
+    }
+  }
+  // centro (posição de repouso)
+  ctx.fillStyle = '#e5ded2'; ctx.beginPath(); ctx.arc(C, C, 8, 0, Math.PI * 2); ctx.fill();
+  // cursor
+  if (cursor && calibrado && !ajuste) {
+    const [x, y] = P(cursor);
+    ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fillStyle = '#0f7b6c'; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke();
+  }
+  // confetes simples
+  if (confetes > 0) {
+    confetes--;
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = ['#5b2a6e', '#0f7b6c', '#e0a526', '#c0392b'][i % 4];
+      ctx.fillRect(Math.random() * W, Math.random() * W, 10, 10);
+    }
+  }
+  if (t - ultimoPainel > 150) { atualizarPainel(); ultimoPainel = t; }
+  requestAnimationFrame(desenhar);
+}
+requestAnimationFrame(desenhar);
+
+// simulador: arrastar o mouse "inclina" o JoyForce
+let arrastando = false;
+function moverSim(e) {
+  if (!sim || !arrastando) return;
+  const r = cv.getBoundingClientRect(), k = W / r.width;
+  const nx = ((e.clientX - r.left) * k - C) / R, ny = -((e.clientY - r.top) * k - C) / R;
+  const a = Number($('selAlcance').value);
+  sim.setAlvo(nx * a, ny * a);
+}
+cv.addEventListener('pointerdown', (e) => { arrastando = true; cv.setPointerCapture(e.pointerId); moverSim(e); });
+cv.addEventListener('pointermove', moverSim);
+cv.addEventListener('pointerup', () => { arrastando = false; sim?.setAlvo(0, 0); });
+
+novaFigura('Círculo');
+window.__joyforce = { jf, get sim() { return sim; }, get tracado() { return tracado; } };
+</script>
+</body>
+</html>

@@ -87,6 +87,8 @@ gh api repos/Eliothluy/joyforce/branches/homologacao --jq '.protected'
 
 Também fica pendente a confirmação do professor/equipe sobre: (a) atualizar `AGENTS.md` para refletir que o repositório contém código e CI; (b) preencher integrantes e professor no README; (c) mover o JPEG da raiz para `docs/`; (d) adotar migrations do Prisma em vez de `db push`. Esses pontos não foram alterados unilateralmente.
 
+Atualização de 14/12/2026: o item (c) foi atendido por outro caminho. Com a chegada da pasta `hardware/`, o JPEG `9e02c226-...jpeg` saiu da raiz para `hardware/circuito/`, junto do firmware e das ferramentas de bancada, em vez de ir para `docs/`. O item (b) já aparece preenchido no README. Os itens (a) e (d) seguem pendentes; o (a) ficou mais defasado, porque o `AGENTS.md` ainda descreve o repositório como somente documentação e não lista `hardware/`.
+
 ## 4. Promoção das mudanças de governança
 
 O pacote está em `chore/governance-setup`. Como não há token para abrir PRs, faça, quando houver acesso:

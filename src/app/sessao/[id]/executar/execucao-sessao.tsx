@@ -6,14 +6,16 @@ import { Botao } from '@/components/Botao'
 import { GraficoSinal } from '@/components/GraficoSinal'
 import { formatarMedida, rotuloDirecao } from '@/lib/domain/constantes'
 import { enviarLoteRepeticoes, concluirSessao, abortarSessao, mensagemDeErro } from '@/lib/api-client'
-import { FakeDevice } from '@/lib/device/fake-device'
 import { criarBarramento } from '@/lib/device/barramento'
+import { criarDispositivo, devolverFonte, fonteLembrada, tomarFonte } from '@/lib/device/fonte-da-sessao'
+import type { FonteSinal } from '@/lib/device/fonte-da-sessao'
 import { criarMaquinaRepeticao } from '@/lib/device/maquina-repeticao'
 import type { EstadoCiclo, MaquinaRepeticao, RepeticaoDetectada } from '@/lib/device/maquina-repeticao'
 import type { Dispositivo, ParametrosExercicio } from '@/lib/device/tipos'
 import type { ExercicioDTO, SessaoDTO } from '@/lib/domain/contratos'
 
-type EstadoConexao = 'conectando' | 'conectado' | 'falhou'
+/** `desconectado`: a porta do JoyForce está fechada e só reabre com um clique da pessoa. */
+type EstadoConexao = 'desconectado' | 'conectando' | 'conectado' | 'falhou'
 type Tela = 'exercendo' | 'pausado' | 'confirmando-concluir' | 'confirmando-abortar'
 
 type AmplitudeRecente = { amplitude: number; valida: boolean }
@@ -52,6 +54,10 @@ export function ExecucaoSessao({
 
   const dispositivoRef = useRef<Dispositivo | null>(null)
   const cancelarRepassoRef = useRef<(() => void) | null>(null)
+  const cancelarPerdaRef = useRef<(() => void) | null>(null)
+  // Espelham o estado para a limpeza do efeito, que roda sem o render mais recente.
+  const estadoConexaoRef = useRef<EstadoConexao>('conectando')
+  const adotouFonteRef = useRef(false)
   const maquinaRef = useRef<MaquinaRepeticao>(criarMaquinaRepeticao(parametros))
   const ultimoTRef = useRef(0)
 
@@ -64,6 +70,8 @@ export function ExecucaoSessao({
 
   const [estadoConexao, definirEstadoConexao] = useState<EstadoConexao>('conectando')
   const [erroConexao, definirErroConexao] = useState<string | null>(null)
+  // De onde vem o sinal do contador; só se sabe depois da montagem.
+  const [fonteSinal, definirFonteSinal] = useState<FonteSinal | null>(null)
   const [tela, definirTela] = useState<Tela>('exercendo')
   const [contadorValidas, definirContadorValidas] = useState(sessao.totalRepeticoesValidas)
   const [amplitudeMaxSessao, definirAmplitudeMaxSessao] = useState(sessao.amplitudeMaxima)
@@ -131,29 +139,55 @@ export function ExecucaoSessao({
     }
   }
 
-  async function conectarEIniciar() {
+  function mudarEstadoConexao(estado: EstadoConexao) {
+    estadoConexaoRef.current = estado
+    definirEstadoConexao(estado)
+  }
+
+  /** Conecta (se ainda não está) e recomeça o exercício do zero. Devolve se ficou conectado. */
+  async function conectarEIniciar(): Promise<boolean> {
     const dispositivo = dispositivoRef.current
-    if (!dispositivo) return
-    definirEstadoConexao('conectando')
+    if (!dispositivo) return false
+    mudarEstadoConexao('conectando')
     definirErroConexao(null)
     try {
       await dispositivo.conectar()
+      if (dispositivoRef.current !== dispositivo) return false // a tela já fechou enquanto conectava
       dispositivo.iniciarExercicio(parametros)
       maquinaRef.current.reiniciar()
-      definirEstadoConexao('conectado')
+      mudarEstadoConexao('conectado')
+      return true
     } catch (falha) {
-      definirEstadoConexao('falhou')
+      if (dispositivoRef.current !== dispositivo) return false
+      mudarEstadoConexao('falhou')
       definirErroConexao(mensagemDeErro(falha))
+      return false
     }
+  }
+
+  /** O cabo foi puxado ou a placa reiniciou: pausa a sessão e pede a reconexão. */
+  function aoPerderDispositivo(motivo: string) {
+    maquinaRef.current.reiniciar()
+    dispositivoRef.current?.parar()
+    mudarEstadoConexao('desconectado')
+    definirErroConexao(motivo)
+    definirTela('pausado')
   }
 
   useEffect(() => {
     const barramento = barramentoRef.current
     if (!barramento) return
 
-    const dispositivo: Dispositivo = new FakeDevice()
+    // A preparação deixa o JoyForce real desta sessão já conectado, com a porta
+    // aberta. Sem ele, usa a fonte que a sessão estava usando nesta aba.
+    const guardada = tomarFonte(sessao.id)
+    const fonte: FonteSinal = guardada?.fonte ?? fonteLembrada(sessao.id)
+    const dispositivo: Dispositivo = guardada?.dispositivo ?? criarDispositivo(fonte, exercicio.direcao)
     dispositivoRef.current = dispositivo
+    adotouFonteRef.current = guardada !== null
+    definirFonteSinal(fonte)
     cancelarRepassoRef.current = dispositivo.emAmostra((amostra) => barramento.emitir(amostra))
+    cancelarPerdaRef.current = dispositivo.emPerdaDeConexao(aoPerderDispositivo)
 
     const cancelarObservacao = barramento.inscrever((amostra) => {
       ultimoTRef.current = amostra.t
@@ -161,7 +195,10 @@ export function ExecucaoSessao({
       if (repeticao !== null) registrarRepeticao(repeticao)
     })
 
-    void conectarEIniciar()
+    // Com a porta fechada (a página foi recarregada), o JoyForce real só reabre com
+    // um clique: o navegador exige o gesto da pessoa para mostrar o seletor de porta.
+    if (fonte === 'real' && guardada === null) mudarEstadoConexao('desconectado')
+    else void conectarEIniciar()
 
     return () => {
       cancelarObservacao()
@@ -169,15 +206,25 @@ export function ExecucaoSessao({
         cancelarRepassoRef.current()
         cancelarRepassoRef.current = null
       }
+      if (cancelarPerdaRef.current !== null) {
+        cancelarPerdaRef.current()
+        cancelarPerdaRef.current = null
+      }
       if (cronReenvioRef.current !== null) {
         clearTimeout(cronReenvioRef.current)
         cronReenvioRef.current = null
       }
       dispositivoRef.current = null
-      void dispositivo.desconectar()
+      const estado = estadoConexaoRef.current
+      // O JoyForce real aberto volta para a preparação, se ela for aberta em seguida:
+      // fechá-lo aqui reiniciaria a placa. Ninguém o tomando, a porta fecha sozinha.
+      const podePassarAdiante =
+        fonte === 'real' && (adotouFonteRef.current || estado === 'conectado') && estado !== 'falhou'
+      if (podePassarAdiante) devolverFonte(sessao.id, 'real', dispositivo)
+      else void dispositivo.desconectar()
     }
     // A inscrição acontece uma única vez: as funções usadas aqui só leem refs
-    // e atualizam estado na forma funcional, então não dependem do render.
+    // e atualizam estado, então não dependem do render.
   }, [])
 
   // Relógio e orientação do ciclo corrente: lidos no requestAnimationFrame
@@ -214,9 +261,18 @@ export function ExecucaoSessao({
   }
 
   function continuar() {
+    if (estadoConexao !== 'conectado') {
+      void reconectarEContinuar()
+      return
+    }
     dispositivoRef.current?.iniciarExercicio(parametros)
     maquinaRef.current.reiniciar()
     definirTela('exercendo')
+  }
+
+  /** Sem o JoyForce real conectado, continuar exige reabrir a porta; o clique é o gesto pedido. */
+  async function reconectarEContinuar() {
+    if (await conectarEIniciar()) definirTela('exercendo')
   }
 
   async function concluir() {
@@ -289,6 +345,11 @@ export function ExecucaoSessao({
                 ? 'Conectando…'
                 : 'Desconectado'}
           </span>
+          {fonteSinal ? (
+            <span className="text-xs text-paper/70">
+              Sinal: {fonteSinal === 'real' ? 'JoyForce real' : 'demonstração'}
+            </span>
+          ) : null}
           {erroRede ? (
             <span role="status" className="text-xs text-signal-soft">
               {erroRede} ({pendentes} na fila)
@@ -301,6 +362,21 @@ export function ExecucaoSessao({
           </Botao>
         </div>
       </div>
+
+      {estadoConexao === 'desconectado' ? (
+        <div className="mt-3 rounded-lg border border-signal/40 bg-signal-soft px-4 py-3 text-sm text-signal">
+          <p className="font-semibold">O JoyForce real não está conectado.</p>
+          <p className="mt-0.5">
+            {erroConexao ??
+              'Conecte o dispositivo para o exercício ser registrado com o sinal real.'}
+          </p>
+          <div className="mt-2">
+            <Botao variante="secundario" onClick={() => void reconectarEContinuar()}>
+              Conectar o JoyForce
+            </Botao>
+          </div>
+        </div>
+      ) : null}
 
       {estadoConexao === 'falhou' ? (
         <div className="mt-3 rounded-lg border border-signal/40 bg-signal-soft px-4 py-3 text-sm text-signal">
@@ -499,9 +575,16 @@ export function ExecucaoSessao({
                   O sinal está parado. Continue o exercício, encerre com resultado ou aborte a
                   sessão.
                 </p>
+                {estadoConexao !== 'conectado' ? (
+                  <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+                    {estadoConexao === 'conectando'
+                      ? 'Aguardando o JoyForce…'
+                      : `${erroConexao ?? 'O dispositivo JoyForce está desconectado.'} Toque em continuar para conectar de novo.`}
+                  </p>
+                ) : null}
                 <div className="mt-4 flex flex-col gap-2">
                   <Botao tamanho="grande" onClick={continuar}>
-                    Continuar exercício
+                    {conectado ? 'Continuar exercício' : 'Conectar e continuar'}
                   </Botao>
                   <Botao variante="secundario" onClick={() => definirTela('confirmando-concluir')}>
                     Encerrar sessão

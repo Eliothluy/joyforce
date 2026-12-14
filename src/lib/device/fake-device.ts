@@ -64,6 +64,15 @@ export class FakeDevice implements Dispositivo {
     }
   }
 
+  emPerdaDeConexao(_aviso: (motivo: string) => void): () => void {
+    // O gerador não tem cabo nem porta: nunca some no meio de uma sessão.
+    return () => undefined
+  }
+
+  async fixarReferencia(): Promise<void> {
+    // O repouso do gerador já é 0; não há referência para fixar.
+  }
+
   iniciarExercicio(parametros: ParametrosExercicio): void {
     this.parametros = parametros
     this.fase = 'exercicio'

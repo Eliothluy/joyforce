@@ -223,5 +223,50 @@ coerentes com a sessão de origem.
 Regra de UI obrigatória: **“Iniciar exercício” só habilita com conexão
 confirmada e calibração aceita.** RF-02/RF-03 viram estado, não mensagem de erro.
 
-A tela de execução usa `FakeDevice` por padrão (funciona sem hardware) e oferece
-“usar dispositivo real” quando `navigator.serial` existir.
+## Camada de dispositivo (`src/lib/device`)
+
+As telas de preparação e de execução só enxergam a porta `Dispositivo`
+(`tipos.ts`): `conectar`, `desconectar`, `emAmostra`, `emPerdaDeConexao`,
+`fixarReferencia`, `iniciarExercicio` e `parar`. Elas não sabem de onde vem o
+sinal.
+
+| Arquivo | Papel |
+|---|---|
+| `tipos.ts` | a porta `Dispositivo`, `Amostra`, `ParametrosExercicio`, `ErroConexao` e o prazo `comLimiteDeTempo` |
+| `fake-device.ts` | `FakeDevice`: gerador de demonstração, sem hardware |
+| `protocolo-joyforce.ts` | lê as linhas do firmware (JSON com soma XOR), remonta as linhas cortadas pela USB e escolhe o eixo da direção. Puro: sem DOM e sem Web Serial |
+| `dispositivo-joyforce.ts` | `DispositivoJoyForce`: adaptador Web Serial a 115200 baud — `HELLO` até o dispositivo se identificar, `ZERO` para a referência, detecção de queda |
+| `fonte-da-sessao.ts` | cria o dispositivo da fonte escolhida, leva-o da preparação para a execução sem fechar a porta e lembra a fonte nesta aba |
+| `barramento.ts` | distribui as amostras da fonte para o gráfico, a calibração e a máquina de repetições |
+| `maquina-repeticao.ts` | máquina de estados do RF-05 (tabela T-01) |
+
+O protocolo seguido é o do firmware 1.2.0, versionado em
+`hardware/firmware/joyforce_fw/joyforce_fw.ino`. Se ele mudar, o formato das
+linhas fica em `protocolo-joyforce.ts`; os comandos e os tempos de espera, em
+`dispositivo-joyforce.ts`.
+
+Regras do adaptador:
+
+- **RF-02:** os 3,0 s contam a partir da abertura da porta; o seletor do
+  navegador fica fora. Vencido o prazo, o site mostra Desconectado e **mantém a
+  porta aberta**, porque fechá-la reiniciaria o ESP32. Se a resposta chega
+  atrasada, a tentativa seguinte conecta sem reabrir o seletor.
+- **RF-03:** no início da janela de calibração, `fixarReferencia()` envia `ZERO`
+  e a posição do aparelho naquele instante passa a ser a referência do firmware.
+- **Queda no meio do uso** (cabo ou reinício da placa): `emPerdaDeConexao` avisa
+  a tela, que pausa a sessão. Não há reconexão automática; a pessoa clica de
+  novo em conectar.
+
+As duas fontes entregam o mesmo `Amostra { t, valor }`. Na fonte real, `valor` é
+a leitura no eixo do exercício: `y` para frente/trás e `x` para esquerda/direita,
+com o movimento na direção lendo positivo.
+
+A pasta `hardware/` (firmware, bancada de testes e foto do circuito) fica
+separada do site: o build não depende dela e não há import em nenhum dos dois
+sentidos.
+
+A preparação e a execução usam a mesma fonte. A demonstração (`FakeDevice`) é o
+padrão e funciona sem hardware; a opção do JoyForce real aparece quando o
+navegador oferece `navigator.serial` (Chrome ou Edge, no computador, em
+`https://` ou `localhost`). Ao passar da preparação para a execução, a porta não
+é fechada.

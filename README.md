@@ -26,10 +26,10 @@ Além do fluxo acima, o repositório já traz:
 
 - Login por e-mail e senha com cookie `httpOnly` válido por 8 h. O token fica no navegador; no banco é guardado apenas o hash. Cada fisioterapeuta vê somente os pacientes que cadastrou — acesso de outro usuário retorna 404, sem revelar que o registro existe.
 - Lista de pacientes com busca por nome e ficha individual com gráficos e opção de impressão.
-- Uma camada de dispositivo com duas fontes atrás da mesma interface: um gerador de demonstração, que funciona sem hardware, e a leitura via Web Serial quando o navegador a oferece. A escolha aparece na tela de preparação, para conexão e calibração.
+- Uma camada de dispositivo com duas fontes atrás da mesma interface: um gerador de demonstração, que funciona sem hardware, e o aparelho real, lido pelo cabo USB (Web Serial) com o protocolo do firmware 1.2.0. A escolha é feita na tela de preparação e vale para a conexão, a calibração e o exercício.
 - Envio das repetições em lotes com número de sequência. Se a rede falhar, o lote é reenviado sem duplicar registros, e uma sessão interrompida pode ser retomada de onde estava.
 - Seed com duas contas de demonstração e pacientes com sessões distribuídas em datas relativas ao dia atual, incluindo casos de estado vazio, platô e sessão abortada.
-- 26 testes com Vitest sobre as regras de domínio e do dispositivo, além de CI que valida commits, executa os testes, o typecheck e o build.
+- 114 testes com Vitest sobre as regras de domínio, a leitura do protocolo do firmware e a camada de dispositivo. O adaptador do aparelho real é testado contra uma porta que imita a placa. A CI valida commits, executa os testes, o typecheck e o build.
 
 ## Tecnologias
 
@@ -52,6 +52,8 @@ npm run dev
 
 O `db:seed` apaga os dados atuais do banco antes de recriar a base de demonstração. Depois de rodá-lo, entre com `ana.ribeiro@joyforce.app` ou `bruno.souza@joyforce.app`; a senha das duas contas é `joyforce123`. As contas têm pacientes diferentes, o que permite conferir o isolamento entre elas.
 
+Para usar o aparelho real, grave o firmware de `hardware/firmware/joyforce_fw/` no ESP32, conecte-o pelo cabo USB e abra o site no Chrome ou no Edge do computador. Na preparação da sessão, clique em “Usar dispositivo real”: o navegador pede para escolher a porta, o site confirma a conexão e calibra com o aparelho em repouso. Abrir a porta reinicia a placa, então o site a mantém aberta da preparação até o fim do exercício.
+
 Se não quiser usar Docker, aponte `DATABASE_URL` no `.env` para um Postgres acessível. O cliente Prisma também aceita as variáveis geradas por integrações de Vercel e Supabase; o passo a passo para produção está em [`docs/DEPLOY-VERCEL.md`](./docs/DEPLOY-VERCEL.md).
 
 Antes de abrir uma PR, estes comandos reproduzem o que a CI executa:
@@ -66,7 +68,8 @@ npm run build
 ## Documentação
 
 - **Requisitos:** a ERS v1.0 em [`docs/P2_Equipe01_ERS.docx`](./docs/P2_Equipe01_ERS.docx) é a referência de requisitos; o esqueleto v0.1 em [`docs/P2_JoyForce_ESQUELETO_HOJE_04-11_com_URL_261104_124621.pdf`](./docs/P2_JoyForce_ESQUELETO_HOJE_04-11_com_URL_261104_124621.pdf) registra a entrega de 04/11.
-- **Contrato e deploy:** [`docs/CONTRATO-API.md`](./docs/CONTRATO-API.md) descreve endpoints e regras da API; [`docs/DEPLOY-VERCEL.md`](./docs/DEPLOY-VERCEL.md) cobre banco e publicação.
+- **Contrato e deploy:** [`docs/CONTRATO-API.md`](./docs/CONTRATO-API.md) descreve endpoints, regras da API e a camada de dispositivo; [`docs/DEPLOY-VERCEL.md`](./docs/DEPLOY-VERCEL.md) cobre banco e publicação.
+- **Circuito e firmware:** [`hardware/`](./hardware) reúne o firmware do ESP32 com o MPU-6050, as ferramentas de bancada e a foto do circuito, separados do código do site.
 - **Modelagem:** [`docs/P3_Equipe01_Modelos.md`](./docs/P3_Equipe01_Modelos.md) consolida os modelos UML da P3, com fontes e imagens em [`docs/modelos/`](./docs/modelos/). O documento anterior está em [`docs/MODELAGEM-UML.md`](./docs/MODELAGEM-UML.md) e a decisão de arquitetura, em [`docs/adr/0001-arquitetura.md`](./docs/adr/0001-arquitetura.md).
 - **Processo:** [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) define branches, commits e fluxo de PR; [`docs/RELEASING.md`](./docs/RELEASING.md) define versionamento; [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md) registra a configuração do repositório.
 - **Registros:** [`LIMITACOES.md`](./LIMITACOES.md) reúne as ressalvas do projeto e [`IA.md`](./IA.md) registra, com data e motivo, cada contribuição feita com apoio de IA.
@@ -75,9 +78,9 @@ npm run build
 
 Ficam fora desta versão: validação clínica e certificação médica, diagnóstico ou prescrição automáticos, exercícios de outras partes do corpo, gamificação com ranking ou multiplayer, IA preditiva, integração com prontuário, SUS, convênios ou faturamento, aplicativo móvel nativo com offline, painel gerencial completo e LGPD para produção. Os valores de amplitude são unidades de deslocamento do dispositivo, não medida articular clínica.
 
-A leitura do aparelho real por Web Serial hoje cobre apenas a preparação da sessão. A tela de execução usa sempre o gerador de demonstração, embora o contrato da API preveja a opção de dispositivo real nela — documento e código divergem nesse ponto. O gerador existe para que o fluxo possa ser testado sem hardware, o que também se afasta da ideia original de usar somente dados reais.
+O aparelho real é lido por Web Serial, que só existe no Chrome e no Edge, no computador. O site fala com o circuito pelo protocolo do firmware 1.2.0 e foi conferido contra uma porta que imita a placa e pelo fluxo completo no navegador com essa porta no lugar do aparelho; a bancada com o ESP32 de verdade ainda não foi feita. O gerador de demonstração continua sendo o padrão, para que o fluxo possa ser testado sem hardware, o que também se afasta da ideia original de usar somente dados reais.
 
-Algumas decisões seguem em aberto e não foram tomadas por conta própria. O canvas original descreve o hardware vestido no braço e o paciente como usuário principal, enquanto a ERS v1.0 descreve o dispositivo deslizado sobre a mesa e o fisioterapeuta como usuário principal; os modelos P3 seguem a ERS. Também não há resposta para as perguntas P-01 a P-03 da ERS, incluindo qual requisito corresponde ao Passo 3 da oficina. O cenário de ataque da Aula 14 foi substituído de forma declarada pela inspeção recebida da Equipe 5.
+Algumas decisões seguem em aberto e não foram tomadas por conta própria. O canvas original descreve o hardware vestido no braço e o paciente como usuário principal, enquanto a ERS v1.0 descreve o dispositivo deslizado sobre a mesa e o fisioterapeuta como usuário principal; os modelos P3 seguem a ERS. Também não há resposta para as perguntas P-01 a P-03 da ERS, incluindo qual requisito corresponde ao Passo 3 da oficina. O cenário de ataque da Aula 14 foi substituído de forma declarada pela inspeção recebida da Equipe 5. Há ainda três pontos em que o circuito e o site não batem com a ERS v1.0, registrados em [`LIMITACOES.md`](./LIMITACOES.md): o circuito mede a inclinação do aparelho, enquanto a ERS descreve o dispositivo deslizando sobre a mesa; o limiar padrão do exercício no site é 120 unidades, e na ERS é 300; e a calibração do site avalia só o eixo do exercício, enquanto a ERS pede os dois eixos.
 
 Na parte de infraestrutura, o renderizador das imagens Mermaid não é dependência do projeto e o schema é aplicado com `db push` em vez de migrations versionadas. A release `v0.1.0` tem a tag publicada, mas ainda sem notas no GitHub, e há dívida técnica em dependências de produção (Zod 3). Os detalhes estão em [`LIMITACOES.md`](./LIMITACOES.md) e [`docs/GOVERNANCA.md`](./docs/GOVERNANCA.md).
 
