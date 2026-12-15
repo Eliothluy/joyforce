@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { obterUsuarioAtual } from '@/lib/server/auth'
 import { obterPacienteDetalhe, obterSessaoDetalhe } from '@/lib/server/consultas'
+import { listarFigurasDaSessao } from '@/lib/server/figuras'
 import { CabecalhoApp } from '@/components/CabecalhoApp'
 import { Card } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
@@ -16,6 +17,7 @@ import {
   formatarDataHora,
   formatarMedida,
   rotuloDirecao,
+  rotuloFigura,
   rotuloTipoAvaliacao,
 } from '@/lib/domain/constantes'
 import { formatarDuracaoMinutos } from '@/lib/ui-format'
@@ -37,8 +39,13 @@ export default async function PaginaResultadoSessao({ params }: { params: Promis
   if (sessao.status === 'EM_ANDAMENTO') redirect(`/sessao/${id}/executar`)
   if (sessao.status === 'ABORTADA') redirect(`/fisio/pacientes/${sessao.pacienteId}`)
 
-  const detalhePaciente = await obterPacienteDetalhe(usuario.id, sessao.pacienteId)
+  const [detalhePaciente, figuras] = await Promise.all([
+    obterPacienteDetalhe(usuario.id, sessao.pacienteId),
+    listarFigurasDaSessao(usuario.id, id),
+  ])
   const pacienteNome = detalhePaciente?.paciente.nome ?? null
+  const precisaoMediaFiguras =
+    figuras.length > 0 ? Math.round(figuras.reduce((acc, f) => acc + f.precisao, 0) / figuras.length) : null
 
   // --- recomposição da comparação (mesma regra do ResultadoSessaoDTO) -------
   const concluidasAnteriores = (detalhePaciente?.sessoes ?? [])
@@ -206,6 +213,42 @@ export default async function PaginaResultadoSessao({ params }: { params: Promis
             exercicio={exercicio}
             alcanceInicial={alcanceInicial}
           />
+
+          {/* Jogo de formar figuras (aparece só se o paciente jogou nesta sessão) */}
+          {figuras.length > 0 ? (
+            <Card>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-semibold">Jogo de figuras</h2>
+                <p className="text-sm text-muted">
+                  {figuras.length} {figuras.length === 1 ? 'figura completa' : 'figuras completas'}
+                  {precisaoMediaFiguras !== null ? ` · precisão média ${precisaoMediaFiguras}%` : ''}
+                </p>
+              </div>
+              <table className="mt-3 w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-muted">
+                    <th className="py-1 font-medium">#</th>
+                    <th className="py-1 font-medium">Figura</th>
+                    <th className="py-1 font-medium">Tempo</th>
+                    <th className="py-1 font-medium">Precisão</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {figuras.map((figura) => (
+                    <tr key={figura.id} className="border-t border-line">
+                      <td className="numero py-1.5 text-muted">{figura.ordem}</td>
+                      <td className="py-1.5">{rotuloFigura[figura.figura]}</td>
+                      <td className="numero py-1.5">{formatarMedida(figura.tempoMs / 1000)} s</td>
+                      <td className="numero py-1.5">{figura.precisao}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-xs text-muted">
+                Precisão = parte do traçado que ficou dentro da faixa do contorno. Não entra na contagem de repetições.
+              </p>
+            </Card>
+          ) : null}
 
           {/* Comparação visual + Deltas */}
           <ComparacaoVisualSessao

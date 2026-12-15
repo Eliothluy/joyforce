@@ -2,7 +2,7 @@
  * Números do ERS (P2, v0.1) em um só lugar.
  * Alterar qualquer valor aqui exige atualizar o documento de requisitos.
  */
-import type { Direcao, TipoAvaliacao } from './contratos'
+import type { Direcao, FiguraJogo, TipoAvaliacao } from './contratos'
 
 /** RNF-02 — taxa nominal de amostragem do dispositivo. */
 export const TAXA_AMOSTRAGEM_HZ = 50
@@ -30,6 +30,14 @@ export const rotuloDirecao: Record<Direcao, string> = {
   TRAS: 'Trás',
   ESQUERDA: 'Esquerda',
   DIREITA: 'Direita',
+}
+
+export const rotuloFigura: Record<FiguraJogo, string> = {
+  CIRCULO: 'Círculo',
+  QUADRADO: 'Quadrado',
+  TRIANGULO: 'Triângulo',
+  ESTRELA: 'Estrela',
+  CORACAO: 'Coração',
 }
 
 export const rotuloTipoAvaliacao: Record<TipoAvaliacao, string> = {

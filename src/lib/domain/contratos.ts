@@ -20,6 +20,10 @@ export const statusSessao = ['PREPARANDO', 'EM_ANDAMENTO', 'CONCLUIDA', 'ABORTAD
 export const statusSessaoSchema = z.enum(statusSessao)
 export type StatusSessao = (typeof statusSessao)[number]
 
+export const figurasJogo = ['CIRCULO', 'QUADRADO', 'TRIANGULO', 'ESTRELA', 'CORACAO'] as const
+export const figuraJogoSchema = z.enum(figurasJogo)
+export type FiguraJogo = (typeof figurasJogo)[number]
+
 /* --------------------------------------------------------------- entradas */
 
 const dataISO = z
@@ -84,6 +88,17 @@ export const loteRepeticoesSchema = z.object({
   repeticoes: z.array(repeticaoCreateSchema).min(1).max(500),
 })
 export type LoteRepeticoesInput = z.infer<typeof loteRepeticoesSchema>
+
+/** Jogo de formar figuras: uma figura completa, registrada durante a sessão. */
+export const figuraCreateSchema = z.object({
+  figura: figuraJogoSchema,
+  tempoMs: z.coerce.number().int().min(0).max(30 * 60 * 1000),
+  precisao: z.coerce.number().int().min(0).max(100),
+  cobertura: z.coerce.number().int().min(0).max(100),
+  alcanceUnidades: z.coerce.number().int().min(50).max(1000),
+  tolerancia: z.coerce.number().min(0.01).max(0.5),
+})
+export type FiguraCreateInput = z.infer<typeof figuraCreateSchema>
 
 export const sessaoAcaoSchema = z.discriminatedUnion('acao', [
   z.object({ acao: z.literal('concluir') }),
@@ -159,6 +174,20 @@ export type RepeticaoDTO = {
   duracaoMs: number
   amplitude: number
   valida: boolean
+}
+
+export type FiguraConcluidaDTO = {
+  id: string
+  sessaoId: string
+  ordem: number
+  figura: FiguraJogo
+  tempoMs: number
+  precisao: number
+  cobertura: number
+  alcanceUnidades: number
+  tolerancia: number
+  /** ISO 8601 */
+  criadoEm: string
 }
 
 export type ResumoPacienteDTO = {

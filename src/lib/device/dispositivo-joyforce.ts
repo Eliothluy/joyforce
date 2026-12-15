@@ -133,6 +133,7 @@ export class DispositivoJoyForce implements Dispositivo {
   private acksPendentes = new Map<string, EsperaDeAck>()
 
   private observadores = new Set<(amostra: Amostra) => void>()
+  private observadoresDeInclinacao = new Set<(inclinacao: AmostraJoyForce) => void>()
   private observadoresDePerda = new Set<(motivo: string) => void>()
 
   constructor({ direcao, entrada }: { direcao: Direcao; entrada?: EntradaSerial }) {
@@ -164,6 +165,18 @@ export class DispositivoJoyForce implements Dispositivo {
     this.observadores.add(aoReceberAmostra)
     return () => {
       this.observadores.delete(aoReceberAmostra)
+    }
+  }
+
+  /**
+   * Inclinação nos dois eixos, para o jogo de formar figuras: x = lado
+   * (+ direita), y = frente (+ frente), em unidades de −1000 a +1000, com o
+   * mesmo relógio `t` das amostras.
+   */
+  emInclinacao(aoReceber: (inclinacao: AmostraJoyForce) => void): () => void {
+    this.observadoresDeInclinacao.add(aoReceber)
+    return () => {
+      this.observadoresDeInclinacao.delete(aoReceber)
     }
   }
 
@@ -384,6 +397,10 @@ export class DispositivoJoyForce implements Dispositivo {
     if (this.origemT === null || t < this.origemT) this.origemT = t
     const amostra: Amostra = { t: t - this.origemT, valor: valorNaDirecao(x, y, this.direcao) }
     for (const observador of this.observadores) observador(amostra)
+    if (this.observadoresDeInclinacao.size > 0) {
+      const inclinacao: AmostraJoyForce = { t: amostra.t, x, y }
+      for (const observador of this.observadoresDeInclinacao) observador(inclinacao)
+    }
   }
 
   /* ---------------------------------------------------------- comandos */

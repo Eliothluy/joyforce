@@ -268,6 +268,23 @@ describe('leitura das amostras', () => {
     expect(amostras.at(-1)?.valor).toBe(180)
   })
 
+  it('entrega a inclinação nos dois eixos para o jogo de figuras', async () => {
+    const { dispositivo, portas } = montar({ jaIniciada: true })
+    const inclinacoes: { t: number; x: number; y: number }[] = []
+    const cancelar = dispositivo.emInclinacao((inclinacao) => inclinacoes.push(inclinacao))
+    const conexao = dispositivo.conectar()
+    await avancar(60)
+    await conexao
+    portas[0]?.definirPosicao(-180, 420)
+    await avancar(60)
+    expect(inclinacoes.at(-1)).toMatchObject({ x: -180, y: 420 })
+
+    cancelar()
+    const quantas = inclinacoes.length
+    await avancar(100)
+    expect(inclinacoes).toHaveLength(quantas)
+  })
+
   it('recomeça o relógio t ao iniciar o exercício', async () => {
     const { dispositivo, amostras } = montar({ jaIniciada: true })
     await conectarComPlacaPronta(dispositivo, 320)

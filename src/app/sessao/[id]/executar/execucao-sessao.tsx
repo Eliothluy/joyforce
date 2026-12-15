@@ -357,6 +357,9 @@ export function ExecucaoSessao({
           ) : null}
         </div>
         <div className="flex items-center gap-2">
+          <Botao variante="secundario" onClick={() => navegador.push(`/sessao/${sessao.id}/figuras`)}>
+            Jogo de figuras
+          </Botao>
           <Botao variante="secundario" onClick={pausar} disabled={!conectado || tela !== 'exercendo'}>
             Pausar
           </Botao>

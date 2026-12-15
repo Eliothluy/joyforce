@@ -44,7 +44,19 @@ variáveis de ambiente**.
   com o `DATABASE_URL` apontando para o banco alvo (local ou Neon).
 - Cada deploy novo **não** apaga dados: o banco vive no Neon, não no Vercel.
 
-## 4. Manutenção
+## 4. Atualizar o banco para o jogo de figuras
+
+A tabela `FiguraConcluida` e o enum `FiguraJogo` são novos. Uma vez, com o
+`DATABASE_URL` do banco de produção pela conexão direta (porta 5432):
+
+```bash
+npx prisma db push   # só cria a tabela e o enum novos; não apaga dados
+```
+
+**Não** rode `db:seed` nem `db:reset` no banco de produção. Enquanto a tabela
+não existir, o site segue funcionando; só as figuras aparecem como "não salva".
+
+## 5. Manutenção
 
 - Trocas de schema: edite `prisma/schema.prisma`, rode `npm run db:push` no
   banco alvo e faça deploy. Sem migrations automáticas no Vercel.

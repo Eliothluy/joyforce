@@ -616,13 +616,23 @@ export function PreparacaoSessao({
         </dl>
 
         <div className="mt-4">
-          <Botao
-            tamanho="grande"
-            disabled={!podeIniciarExercicio}
-            onClick={() => navegador.push(`/sessao/${sessaoId}/executar`)}
-          >
-            Iniciar exercício
-          </Botao>
+          <div className="flex flex-wrap gap-2">
+            <Botao
+              tamanho="grande"
+              disabled={!podeIniciarExercicio}
+              onClick={() => navegador.push(`/sessao/${sessaoId}/executar`)}
+            >
+              Iniciar exercício
+            </Botao>
+            <Botao
+              tamanho="grande"
+              variante="secundario"
+              disabled={!podeIniciarExercicio}
+              onClick={() => navegador.push(`/sessao/${sessaoId}/figuras`)}
+            >
+              Jogo de figuras
+            </Botao>
+          </div>
           {!podeIniciarExercicio ? (
             <p className="mt-2 text-xs text-muted" aria-live="polite">
               {calibracaoAceita

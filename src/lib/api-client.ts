@@ -22,6 +22,8 @@ import type {
   SessaoDTO,
   UsuarioDTO,
   AvaliacaoCreateInput,
+  FiguraConcluidaDTO,
+  FiguraCreateInput,
 } from '@/lib/domain/contratos'
 
 /* ------------------------------------------------------------------ erros */
@@ -193,6 +195,11 @@ export function calibrar(
     'POST',
     entrada,
   )
+}
+
+/** POST /api/sessoes/:id/figuras — figura completa no jogo (sessão EM_ANDAMENTO). */
+export function registrarFigura(sessaoId: string, entrada: FiguraCreateInput): Promise<FiguraConcluidaDTO> {
+  return pedirJson<FiguraConcluidaDTO>(`/api/sessoes/${encodeURIComponent(sessaoId)}/figuras`, 'POST', entrada)
 }
 
 /** POST /api/sessoes/:id/repeticao — lote idempotente por `sequencia` (RNF-03). */

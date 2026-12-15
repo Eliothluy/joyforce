@@ -29,7 +29,8 @@ Além do fluxo acima, o repositório já traz:
 - Uma camada de dispositivo com duas fontes atrás da mesma interface: um gerador de demonstração, que funciona sem hardware, e o aparelho real, lido pelo cabo USB (Web Serial) com o protocolo do firmware 1.2.0. A escolha é feita na tela de preparação e vale para a conexão, a calibração e o exercício.
 - Envio das repetições em lotes com número de sequência. Se a rede falhar, o lote é reenviado sem duplicar registros, e uma sessão interrompida pode ser retomada de onde estava.
 - Seed com duas contas de demonstração e pacientes com sessões distribuídas em datas relativas ao dia atual, incluindo casos de estado vazio, platô e sessão abortada.
-- 114 testes com Vitest sobre as regras de domínio, a leitura do protocolo do firmware e a camada de dispositivo. O adaptador do aparelho real é testado contra uma porta que imita a placa. A CI valida commits, executa os testes, o typecheck e o build.
+- O jogo de formar figuras, um modo da sessão em `/sessao/[id]/figuras`: o paciente inclina o JoyForce para contornar círculo, quadrado, triângulo, estrela e coração. Cada figura completa é gravada (`FiguraConcluida`) com tempo e precisão e aparece no resultado da sessão; sem o aparelho, o cursor segue o mouse.
+- 129 testes com Vitest sobre as regras de domínio, a regra de calibração do servidor, o jogo de figuras, a leitura do protocolo do firmware e a camada de dispositivo. O adaptador do aparelho real é testado contra uma porta que imita a placa. A CI valida commits, executa os testes, o typecheck e o build.
 
 ## Tecnologias
 

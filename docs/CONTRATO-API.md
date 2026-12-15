@@ -134,7 +134,9 @@ Status: `200` ok, `201` criado, `204` sem conteúdo, `400` validação,
 |---|---|---|---|---|
 | POST | `/api/sessoes` | `{ pacienteId }` | `201 SessaoDetalheDTO` | cria `Sessao` `PREPARANDO` + `Exercicio` padrão. Se já existir sessão `PREPARANDO`/`EM_ANDAMENTO` do paciente → `409` com `{ erro, sessaoId }` |
 | GET | `/api/sessoes/:id` | — | `SessaoDetalheDTO` | 404 fora do escopo |
-| POST | `/api/sessoes/:id/calibracao` | `CalibracaoCreateInput` | `{ aceita: boolean, sessao: SessaoDTO }` | `aceita = variacaoMax <= 50 && duracaoMs >= 2900`. Aceita → status `EM_ANDAMENTO`, `calibracaoAceita=true` |
+| POST | `/api/sessoes/:id/calibracao` | `CalibracaoCreateInput` | `{ aceita: boolean, sessao: SessaoDTO }` | `aceita = variacaoMax <= 50 && duracaoMs >= 2900`. Aceita → status `EM_ANDAMENTO`, `calibracaoAceita=true`. Recalibrar com a sessão já `EM_ANDAMENTO` (troca de fonte, aparelho reconectado) é aceito sem alterar o banco; `CONCLUIDA`/`ABORTADA` → 409 |
+| GET | `/api/sessoes/:id/figuras` | — | `FiguraConcluidaDTO[]` | figuras completas da sessão, em ordem; 404 fora do escopo |
+| POST | `/api/sessoes/:id/figuras` | `FiguraCreateInput` | `201 FiguraConcluidaDTO` | jogo de formar figuras; exige sessão `EM_ANDAMENTO` (409 fora disso). Não entra na contagem do RF-05 nem na avaliação |
 | POST | `/api/sessoes/:id/repeticao` | `LoteRepeticoesInput` | `{ aceitas, totalRepeticoesValidas }` | idempotente por `sequencia`; recalcula agregados da sessão na mesma transação |
 | PATCH | `/api/sessoes/:id` | `SessaoAcaoInput` | `ResultadoSessaoDTO` (concluir) ou `{ sessao }` (abortar) | `concluir` exige calibração aceita e ≥1 repetição → 409 caso contrário. Gera `Avaliacao` (`INICIAL` se for a primeira, senão `ACOMPANHAMENTO`) com os máximos por direção (frente/trás/esq/dir = `amplitudeMaxima` da sessão) |
 
@@ -218,6 +220,7 @@ coerentes com a sessão de origem.
 | `/fisio/pacientes/[id]` | ficha: linha de base, gráfico, histórico, botão iniciar sessão | RF-04 / RU-06 |
 | `/sessao/[id]/preparar` | conexão (≤3 s) → calibração (3 s, ≤50) → resumo do exercício | RF-02 / RF-03 |
 | `/sessao/[id]/executar` | kiosk: contador, zona neutra, tempo da repetição | RF-05 |
+| `/sessao/[id]/figuras` | kiosk: jogo de formar figuras com a inclinação do JoyForce (`emInclinacao`) ou o mouse na demonstração | — |
 | `/sessao/[id]/resultado` | resumo + comparação + bloco amigável ao paciente | RF-04 / HU-03 |
 
 Regra de UI obrigatória: **“Iniciar exercício” só habilita com conexão

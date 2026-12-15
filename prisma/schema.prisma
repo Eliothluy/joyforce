@@ -28,6 +28,15 @@ enum TipoAvaliacao {
   ACOMPANHAMENTO
 }
 
+/// Figuras do jogo de formar figuras (modo da sessão com o JoyForce).
+enum FiguraJogo {
+  CIRCULO
+  QUADRADO
+  TRIANGULO
+  ESTRELA
+  CORACAO
+}
+
 enum StatusSessao {
   PREPARANDO
   EM_ANDAMENTO
@@ -122,6 +131,7 @@ model Sessao {
   exercicio  Exercicio?
   repeticoes Repeticao[]
   avaliacao  Avaliacao?
+  figuras    FiguraConcluida[]
 
   @@index([pacienteId, status])
 }
@@ -151,6 +161,32 @@ model Repeticao {
   duracaoMs Int
   amplitude Float
   valida    Boolean
+
+  sessao Sessao @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+
+  @@index([sessaoId])
+}
+
+/// Figura completa no jogo de formar figuras: o paciente leva o cursor, movido
+/// pela inclinação do JoyForce, por cima do contorno até acender todos os
+/// pontos. Registrada durante a sessão EM_ANDAMENTO; não entra na contagem de
+/// repetições do RF-05 nem na avaliação gerada ao concluir.
+model FiguraConcluida {
+  id              String     @id
+  sessaoId        String
+  ordem           Int
+  figura          FiguraJogo
+  /// Do primeiro ao último ponto aceso.
+  tempoMs         Int
+  /// % das amostras dentro da faixa do contorno (0–100).
+  precisao        Int
+  /// % dos pontos do contorno acesos (100 = figura completa).
+  cobertura       Int
+  /// Inclinação, em unidades do dispositivo, que leva o cursor à borda da tela.
+  alcanceUnidades Int
+  /// Largura da faixa aceita em volta do contorno (fração da tela).
+  tolerancia      Float
+  criadoEm        DateTime   @default(now())
 
   sessao Sessao @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
 
