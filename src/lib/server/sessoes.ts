@@ -87,7 +87,12 @@ export async function criarSessao(usuarioId: string, pacienteId: string): Promis
 /**
  * POST /api/sessoes/:id/calibracao — aceita = variacaoMax <= 50 (inclusive) e
  * duracaoMs >= 2900. Aceita → EM_ANDAMENTO + calibracaoAceita; rejeitada
- * mantém PREPARANDO e responde 200 com aceita:false (nova tentativa).
+ * mantém o estado e responde 200 com aceita:false (nova tentativa).
+ *
+ * Recalibrar com a sessão já EM_ANDAMENTO é permitido: acontece quando a tela
+ * troca de fonte (demonstração → JoyForce real) ou o aparelho cai e volta, e o
+ * novo aparelho precisa da própria referência. Antes isso respondia 409 e a
+ * tela mostrava "Calibração rejeitada" mesmo com variação dentro do limite.
  */
 export async function registrarCalibracao(
   usuarioId: string,
@@ -95,13 +100,17 @@ export async function registrarCalibracao(
   entrada: CalibracaoCreateInput,
 ): Promise<{ aceita: boolean; sessao: SessaoDTO }> {
   const sessao = await obterSessaoNoEscopo(usuarioId, sessaoId)
-  if (sessao.status !== 'PREPARANDO') {
-    throw new ErroApi(409, { erro: 'A calibração só pode ser registrada enquanto a sessão está em preparação.' })
+  if (sessao.status !== 'PREPARANDO' && sessao.status !== 'EM_ANDAMENTO') {
+    throw new ErroApi(409, { erro: 'A calibração só pode ser registrada antes de concluir a sessão.' })
   }
 
   const aceita = entrada.variacaoMax <= LIMIAR_CALIBRACAO_UNIDADES && entrada.duracaoMs >= DURACAO_MINIMA_CALIBRACAO_MS
   if (!aceita) {
     return { aceita: false, sessao: mapearSessao(sessao) }
+  }
+  if (sessao.status === 'EM_ANDAMENTO' && sessao.calibracaoAceita) {
+    // Recalibração: a sessão já estava liberada; nada muda no banco.
+    return { aceita: true, sessao: mapearSessao(sessao) }
   }
 
   const atualizada = await prisma.sessao.update({

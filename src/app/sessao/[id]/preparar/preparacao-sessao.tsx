@@ -90,6 +90,8 @@ export function PreparacaoSessao({
   const [progressoCalibracao, definirProgressoCalibracao] = useState(0)
   const [variacaoAoVivo, definirVariacaoAoVivo] = useState<number | null>(null)
   const [variacaoMedida, definirVariacaoMedida] = useState<number | null>(null)
+  /** Motivo de uma calibração recusada por erro (rede, servidor), mostrado no próprio cartão. */
+  const [erroCalibracao, definirErroCalibracao] = useState<string | null>(null)
 
   const dadosCalibracaoRef = useRef({ minimo: Infinity, maximo: -Infinity, soma: 0, contador: 0 })
   const cancelarCalibracaoRef = useRef<(() => void) | null>(null)
@@ -244,6 +246,7 @@ export function PreparacaoSessao({
     dadosCalibracaoRef.current = { minimo: Infinity, maximo: -Infinity, soma: 0, contador: 0 }
     definirVariacaoAoVivo(null)
     definirVariacaoMedida(null)
+    definirErroCalibracao(null)
 
     // Antes da janela de repouso, a posição atual vira a referência do dispositivo
     // (RF-03). No circuito real é o comando ZERO; a janela só começa depois do aviso.
@@ -300,9 +303,11 @@ export function PreparacaoSessao({
       })
       mudarFaseCalibracao(resultado.aceita ? 'aceita' : 'rejeitada')
     } catch (falha) {
+      // Falha ao registrar (rede, servidor): não é a variação que passou do limite.
       mudarFaseCalibracao('rejeitada')
+      definirVariacaoAoVivo(null)
       definirVariacaoMedida(null)
-      definirErroConexao(mensagemDeErro(falha))
+      definirErroCalibracao(mensagemDeErro(falha))
     }
   }
 
@@ -504,7 +509,7 @@ export function PreparacaoSessao({
               : faseCalibracao === 'aceita'
                 ? 'Referência aceita: a variação em repouso ficou dentro do limite.'
                 : faseCalibracao === 'rejeitada'
-                  ? 'A variação em repouso passou do limite. Afaste interferências e tente de novo.'
+                  ? (erroCalibracao ?? 'A variação em repouso passou do limite. Afaste interferências e tente de novo.')
                   : 'Durante a calibração, o dispositivo deve ficar parado sobre a mesa.'}
         </p>
 
